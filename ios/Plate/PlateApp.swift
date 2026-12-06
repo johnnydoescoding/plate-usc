@@ -42,14 +42,26 @@ struct TodayView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 22) {
-                    HStack {
-                        DatePicker("Menu date", selection: $store.menuDate, displayedComponents: .date)
-                            .labelsHidden().datePickerStyle(.compact)
-                            .environment(\.timeZone, TimeZone(identifier: "America/Los_Angeles")!)
-                        Spacer()
-                        Text("\(CampusClock.time(now)) PT").font(.caption.monospacedDigit())
-                            .accessibilityLabel("Current Los Angeles time, \(CampusClock.time(now))")
-                    }.foregroundStyle(.secondary)
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(CampusClock.weekday(store.menuDate)).font(.headline)
+                        HStack {
+                            DatePicker("Menu date", selection: $store.menuDate, displayedComponents: .date)
+                                .labelsHidden().datePickerStyle(.compact)
+                                .environment(\.timeZone, TimeZone(identifier: "America/Los_Angeles")!)
+                            Spacer()
+                            Text("\(CampusClock.time(now)) PT").font(.caption.monospacedDigit())
+                                .accessibilityLabel("Current Los Angeles time, \(CampusClock.time(now))")
+                        }.foregroundStyle(.secondary)
+                        HStack(spacing: 7) {
+                            let isOpen = store.mealAvailability?.currentHours?.isOpen(at: now)
+                            Circle().fill(isOpen == true ? Color.selectedHall : isOpen == false ? Color.red : Color.secondary)
+                                .frame(width: 8, height: 8)
+                            Text(isOpen == true ? "Open" : isOpen == false ? "Closed" : "Hours unavailable")
+                                .font(.caption.weight(.medium))
+                        }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityHint("Current dining hall status. Open means at least one hall is open now.")
+                    }
                     HStack(spacing: 6) {
                         ForEach(store.meals, id: \.self) { meal in
                             MealOption(meal: meal, status: store.mealAvailability?.date == store.menuDay ? store.mealAvailability?.status(for: meal, at: now) ?? "unknown" : "unknown",

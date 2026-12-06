@@ -34,10 +34,26 @@ struct HallMenu: Codable, Identifiable, Hashable {
         return nil
     }
 }
+struct DiningHours: Decodable {
+    struct Interval: Decodable { var start: Double; var end: Double }
+    var date: String
+    var halls: [String: [Interval]]
+    func isOpen(at now: Date) -> Bool? {
+        guard date == CampusClock.day(now) else { return nil }
+        let time = now.timeIntervalSince1970
+        if halls.values.joined().contains(where: { $0.start <= time && time < $0.end }) { return true }
+        return Set(halls.keys) == Set(["evk", "parkside", "university-village"]) ? false : nil
+    }
+    var isValid: Bool {
+        Set(halls.keys).isSubset(of: Set(["evk", "parkside", "university-village"])) &&
+        halls.values.joined().allSatisfy { $0.start.isFinite && $0.end.isFinite && $0.start < $0.end }
+    }
+}
 struct MealAvailability: Decodable {
     var date: String
     var meals: [String: String]
     var endsAt: [String: Double]? = nil
+    var currentHours: DiningHours? = nil
     func status(for meal: String, at now: Date) -> String {
         if date < CampusClock.day(now) { return "expired" }
         let status = meals[meal] ?? "unknown"
@@ -47,7 +63,8 @@ struct MealAvailability: Decodable {
     func validate(date expected: String) throws {
         guard date == expected, Set(meals.keys) == Set(["breakfast", "brunch", "lunch", "dinner"]),
               meals.values.allSatisfy({ ["available", "missing", "unknown"].contains($0) }),
-              (endsAt ?? [:]).allSatisfy({ meals[$0.key] != nil && $0.value.isFinite }) else { throw PlateError.invalidResponse }
+              (endsAt ?? [:]).allSatisfy({ meals[$0.key] != nil && $0.value.isFinite }),
+              currentHours?.isValid != false else { throw PlateError.invalidResponse }
     }
 }
 struct Recommendation: Codable {
@@ -104,6 +121,13 @@ enum PlateError: LocalizedError {
     }
 }
 enum CampusClock {
+    static func weekday(_ date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone(identifier: "America/Los_Angeles")
+        formatter.dateFormat = "EEEE"
+        return formatter.string(from: date)
+    }
     static func time(_ date: Date) -> String {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")

@@ -210,9 +210,21 @@ class Engine:
             if any(m.get('fetchFailed') or m['status'] == 'stale' for m in halls):
                 return 'unknown'
             return 'missing'
-        from hours import meal_deadlines
+        from hours import meal_deadlines, ZONE
+        schedule = self.hours_for_date(date)
+        today = dt.datetime.now(ZONE).date().isoformat()
+        current = {hall: list(periods) for hall, periods in
+                   (schedule if date == today else self.hours_for_date(today)).items()}
+        midnight = dt.datetime.combine(dt.date.fromisoformat(today), dt.time(), ZONE)
+        previous = self.hours_for_date((midnight.date() - dt.timedelta(days=1)).isoformat())
+        for hall, periods in previous.items():
+            carryover = [(start, end) for start, end in periods if end > midnight]
+            if carryover: current.setdefault(hall, []).extend(carryover)
         return {'date': date, 'meals': {meal: status(halls) for meal, halls in menus.items()},
-                'endsAt': meal_deadlines(menus, self.hours_for_date(date), date)}
+                'endsAt': meal_deadlines(menus, schedule, date),
+                'currentHours': {'date': today, 'halls': {
+                    hall: [{'start': start.timestamp(), 'end': end.timestamp()} for start, end in periods]
+                    for hall, periods in current.items()}}}
 
     def hours_for_date(self, date):
         if self.mode == 'demo': return {}

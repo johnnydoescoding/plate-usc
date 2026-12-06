@@ -15,6 +15,15 @@ import Foundation
         precondition(availability.status(for: "dinner", at: fourPM.addingTimeInterval(86400)) == "expired")
         precondition(availability.status(for: "dinner", at: fourPM.addingTimeInterval(-86400)) == "available")
         precondition(CampusClock.time(fourPM) == "4:00 PM")
+        precondition(CampusClock.weekday(fourPM) == "Saturday")
+        var hours = DiningHours(date: date, halls: ["evk": [.init(start: fourPM.timeIntervalSince1970, end: fourPM.addingTimeInterval(3600).timeIntervalSince1970)], "parkside": [], "university-village": []])
+        precondition(hours.isOpen(at: fourPM.addingTimeInterval(-1)) == false)
+        precondition(hours.isOpen(at: fourPM) == true)
+        precondition(hours.isOpen(at: fourPM.addingTimeInterval(3600)) == false)
+        hours.halls.removeValue(forKey: "parkside")
+        precondition(hours.isOpen(at: fourPM.addingTimeInterval(3600)) == nil)
+        precondition(hours.isOpen(at: fourPM) == true)
+        precondition(hours.isOpen(at: fourPM.addingTimeInterval(86400)) == nil)
         do { try availability.validate(date: "2026-12-06"); fatalError("Stale meal availability accepted") } catch PlateError.invalidResponse {}
         availability.meals.removeValue(forKey: "dinner")
         do { try availability.validate(date: date); fatalError("Incomplete meal availability accepted") } catch PlateError.invalidResponse {}

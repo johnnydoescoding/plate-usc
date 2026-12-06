@@ -69,7 +69,7 @@ The initial functional version is tagged `baseline-v0.1`. See `docs/VALIDATION.m
 ## Files
 
 - `ios/Plate/`: SwiftUI screens, local models/storage, async networking.
-- `backend/`: USC API normalization, provider adapters, adaptive onboarding, bounded context, tracing, local HTTP server.
+- `backend/`: USC API normalization, provider adapters, adaptive onboarding, full meal-specific history context, tracing, local HTTP server.
 - `tests/`: deterministic tests and live synthetic baseline cases.
 - `scripts/generate_project.py`: reproducible dependency-free Xcode project generator.
 
@@ -135,3 +135,14 @@ selected hall only, so the shared card can display its percentage and progress b
 Older choices recover that value via `/saved-probability` using their trace ID,
 date, meal and hall; the endpoint returns only that number, not trace inputs.
 If the original trace is absent, no historical probability is invented or rerun.
+
+### Complete prediction history
+The phone sends all saved choices. Predictions use all choices strictly before
+the target date, with no choice-count or dish-count cap. Each comparison includes
+only menu snapshots matching its own recorded date and meal (breakfast, brunch,
+lunch or dinner); today's request likewise uses only its selected meal. Station
+headings, all dish names and all dietary labels are retained. Photos and prior
+probabilities are not prediction inputs. No summaries are generated.
+The recommendation endpoint no longer imposes its previous 500 KB body cap.
+Provider context limits and network timeouts still apply; errors do not trigger
+silent history truncation. Choices still live locally until SQLite sync is built.

@@ -72,8 +72,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(404, {"error": "Not found"})
         try:
             length = int(self.headers.get("Content-Length", "0"))
-            if not 0 < length <= 500_000:
-                return self.reply(413, {"error": "Request body must be between 1 and 500000 bytes"})
+            if length <= 0 or (self.path != "/recommend" and length > 500_000):
+                return self.reply(413, {"error": "Request body is empty or exceeds this endpoint’s size limit"})
             body = json.loads(self.rfile.read(length))
             if not isinstance(body, dict):
                 raise ValueError("Expected an object")

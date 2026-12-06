@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'backend'))
-from core import Engine, HALLS, PAIRS, demo_menus, normalize_menu, profile_context, validate_distribution
+from core import Engine, HALLS, PAIRS, demo_menus, normalize_menu, profile_context, validate_distribution, menu_context
 from providers import Provider
 
 class BackendTests(unittest.TestCase):
@@ -100,9 +100,27 @@ class BackendTests(unittest.TestCase):
                 p=Provider(); raw={'answers':{'decision':answer},'model':'test'}
                 if name=='cloudflare': raw={'success':True,'result':raw}
                 self.assertEqual(p.unwrap(raw)[0],answer)
-    def test_context_bounded(self):
-        votes=[{'date':f'2026-11-{i:02}','hall':'evk','menus':demo_menus('2026-11-01','lunch')} for i in range(1,30)]
-        self.assertEqual(len(profile_context({},votes,'2026-12-05')['earlierVotes']),5)
+    def test_all_history_and_full_meal_specific_menus(self):
+        votes = []
+        for day in range(1, 30):
+            date = f'2026-11-{day:02}'
+            menus = demo_menus(date, 'lunch')
+            menus[0]['stations'].append({'name': 'Late specialty', 'items': [
+                {'name': f'Dish {i}', 'labels': ['a','b','c','d']} for i in range(40)]})
+            # Other meal categories and dates must never enter this comparison.
+            menus += demo_menus(date, 'breakfast') + demo_menus('2020-01-01', 'lunch')
+            votes.append({'date': date, 'hall': 'evk', 'meal': 'lunch', 'menus': menus})
+        context = profile_context({}, votes, '2026-12-05')
+        self.assertEqual(len(context['earlierVotes']), 29)
+        for vote in context['earlierVotes']:
+            self.assertEqual(len(vote['menus']), 3)
+            self.assertTrue(all(m['meal'] == 'lunch' and m['date'] == vote['date'] for m in vote['menus']))
+            station = vote['menus'][0]['stations'][-1]
+            self.assertEqual(station['name'], 'Late specialty')
+            self.assertEqual(len(station['items']), 40)
+            self.assertEqual(station['items'][-1]['labels'], ['a','b','c','d'])
+        dinner = demo_menus('2026-12-05', 'dinner')
+        self.assertEqual(len(menu_context(dinner + demo_menus('2026-12-05', 'lunch'), '2026-12-05', 'dinner')), 3)
 
     def test_identical_menus_skip_model(self):
         menus=demo_menus('2026-12-05','lunch')

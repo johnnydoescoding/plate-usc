@@ -124,7 +124,7 @@ enum AccessToken {
         recommendation = nil; busy = true
         struct Request: Encodable { let date: String; let meal: String; let profile: Profile; let history: [Vote] }
         do {
-            let request = Request(date: today, meal: selected, profile: state.profile, history: Array(state.votes.suffix(5)))
+            let request = Request(date: today, meal: selected, profile: state.profile, history: state.votes)
             let response: Recommendation = try await post("/recommend", body: JSONEncoder().encode(request))
             try response.validate(date: today, meal: selected)
             guard generation == id, !Task.isCancelled, menuDay == today else { return }

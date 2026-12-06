@@ -95,19 +95,22 @@ def profile_context(profile, history, date):
                 if k in LABELS and v in ("like", "dislike") and k not in likes + dislikes}
     # Do not leak today's target or future votes into prediction context.
     prior = sorted([v for v in history if isinstance(v, dict) and isinstance(v.get("date"), str)
-                    and v["date"] < date and v.get("hall") in HALLS], key=lambda v: v["date"])[-5:]
+                    and v["date"] < date and v.get("hall") in HALLS and v.get("meal") in MEALS], key=lambda v: v["date"])
     prior = [{"date": v["date"], "hall": v["hall"], "meal": v.get("meal"),
-              "menus": compact_menus(v.get("menus", []))} for v in prior]
+              "menus": menu_context(v.get("menus", []), v["date"], v["meal"])} for v in prior]
     from taste import descriptions
     return {"explicit": {"likes": likes, "dislikes": dislikes, "answers": descriptions(profile.get("tastePreferences") or {})}, "tentative": inferred, "earlierVotes": prior}
 
 
-def compact_menus(menus):
-    # Keep the whole menu in local vote storage; bound only the context sent to AI.
-    return [{"id": m["id"], "stations": [{"name": "Menu excerpt", "items":
-             [{"name": clean(i["name"], 100), "labels": i.get("labels", [])[:3]}
-              for s in m.get("stations", []) for i in s.get("items", [])][:25]}]}
-            for m in menus if m.get("id") in HALLS][:3]
+def menu_context(menus, date, meal):
+    """Full food data, scoped to this comparison's exact date and meal category."""
+    return [{"id": m["id"], "date": m["date"], "meal": m["meal"],
+             "status": m.get("status", "available"),
+             "stations": [{"name": station.get("name", "Menu"),
+                           "items": [{"name": item["name"], "labels": item.get("labels", [])}
+                                     for item in station.get("items", [])]}
+                          for station in m.get("stations", [])]}
+            for m in menus if m.get("id") in HALLS and m.get("date") == date and m.get("meal") == meal]
 
 
 def identical_without_evidence(menus, context):
@@ -132,7 +135,7 @@ def demo_probabilities(menus, context):
         score = sum(2 for x in explicit["likes"] if match(x)) - sum(3 for x in explicit["dislikes"] if match(x))
         score += sum((0.25 if v == "like" else -0.25) for k, v in context["tentative"].items() if match(k))
         # History informs dish features, never hall popularity. Explicit labels win.
-        for vote in context["earlierVotes"][-10:]:
+        for vote in context["earlierVotes"]:
             chosen = next((m for m in vote.get("menus", []) if m.get("id") == vote["hall"]), None)
             if chosen:
                 old = " ".join(i["name"] for s in chosen.get("stations", []) for i in s["items"]).lower()
@@ -301,7 +304,7 @@ class Engine:
                     probabilities = {available[0]["id"]: 1.0}
                     detail["model"] = "Single available option; no model call"
                 else:
-                    answer, metadata = self.choice({"profile": context, "menus": compact_menus(available)}, RULES,
+                    answer, metadata = self.choice({"profile": context, "menus": menu_context(available, date, meal)}, RULES,
                                                    {m["id"]: m["name"] for m in available})
                     probabilities = answer["probabilities"]
                     detail.update(metadata)
@@ -311,7 +314,7 @@ class Engine:
                 result["message"] = "Predictions unavailable. You can still read menus and record your choice."
                 detail["failure"] = type(exc).__name__  # Never log HTTP headers or credentials.
         result["provider"] = "demo" if self.mode == "demo" else self.provider.name
-        result["traceID"] = self.trace("recommendation", {"context": context, "menus": compact_menus(available)}, result.copy(), started, detail)
+        result["traceID"] = self.trace("recommendation", {"context": context, "menus": menu_context(available, date, meal)}, result.copy(), started, detail)
         return result
 
     def onboarding(self, request):

@@ -64,16 +64,16 @@ Trace [4eccb9cc…](evidence/baseline/traces/4eccb9cc-b736-4757-bac7-072caf91ef1
 
 - Complete onboarding once and relaunch: homepage opens directly.
 - Enter a new preference and verify the next request uses it.
-- Expand each hall's full menu; check small and large text sizes.
+- Confirm probabilities display immediately. Expand each hall's full menu and tap its card or dishes to collapse; confirm the dropdown and voting button still work. Check small and large text sizes.
 - Rapidly switch lunch/dinner: old meal cards must not reappear under the new selection.
-- Record a blind vote, confirm it, relaunch, and switch meals: vote remains locked.
+- Record a vote, confirm it, relaunch, and switch meals: vote remains locked.
 - Export JSON and confirm saved profile, menu snapshot, and `predictionSeen` flag.
 - Stop the backend: a useful connection error should appear; retry after restarting.
 - On an iPhone, verify local-network permission, Mac URL, backend access token, and signing.
 
 ## Real preference evaluation remains pending
 
-Collect choices before revealing predictions. Each new vote stores the then-current profile and whether predictions were revealed. Choose a held-out date boundary before inspecting scores, then run:
+The current UI displays predictions immediately and marks those votes as prediction-exposed. Blind preference evaluation requires separately collected choices before prediction exposure; the ordinary recommendation flow no longer collects those. Each new vote stores the then-current profile and prediction visibility. For eligible historical blind choices, choose a held-out date boundary before inspecting scores, then run:
 
 `python3 scripts/evaluate_memory.py /path/to/plate-feedback.json --from-date YYYY-MM-DD --output /path/to/memory-results.json`
 

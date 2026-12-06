@@ -37,7 +37,6 @@ struct TodayView: View {
     @Environment(\.scenePhase) var phase
     @State private var selectedHall: HallMenu?
     @State private var showConnection = false
-    @State private var reveal = false
     var body: some View {
         NavigationStack {
             ScrollView {
@@ -67,15 +66,8 @@ struct TodayView: View {
                         } else {
                             Text("Choose once today. Your vote is final, even if you switch meals.").font(.footnote).foregroundStyle(.secondary)
                         }
-                        if result.predictionStatus == "ready" && !reveal && store.todayVote == nil {
-                            Button { reveal = true } label: {
-                                Label("Reveal predictions", systemImage: "eye").frame(maxWidth: .infinity)
-                            }.buttonStyle(.bordered)
-                            Text("For evaluation, record your own choice before revealing predictions.").font(.caption).foregroundStyle(.secondary)
-                        }
                         ForEach(result.menus) { menu in
                             HallCard(menu: menu, probability: result.probabilities[menu.id],
-                                     showPrediction: reveal || store.todayVote != nil,
                                      locked: store.todayVote != nil || !menu.available,
                                      chosen: store.todayVote?.hall == menu.id && store.todayVote?.meal == menu.meal) {
                                 selectedHall = menu
@@ -97,13 +89,19 @@ struct TodayView: View {
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) { Button { Task { await store.refresh() } } label: { Image(systemName: "arrow.clockwise") }.disabled(store.busy).accessibilityLabel("Refresh menus") }
             }
-            .task(id: store.meal) { reveal = false; await store.refresh() }
+            .task(id: store.meal) { await store.refresh() }
             .onChange(of: phase) { _, value in if value == .active { Task { await store.refresh() } } }
             .refreshable { await store.refresh() }
             .sheet(isPresented: $showConnection) { ConnectionView() }
             .alert("Save your daily choice?", isPresented: Binding(get: { selectedHall != nil }, set: { if !$0 { selectedHall = nil } })) {
                 Button("Cancel", role: .cancel) { selectedHall = nil }
-                Button("Save choice") { if let menu = selectedHall { store.vote(menu.id, predictionSeen: reveal) }; selectedHall = nil }
+                Button("Save choice") {
+                    if let menu = selectedHall {
+                        let predictionsVisible = store.recommendation?.probabilities.isEmpty == false
+                        store.vote(menu.id, predictionSeen: predictionsVisible)
+                    }
+                    selectedHall = nil
+                }
             } message: { Text("\(selectedHall?.name ?? "This hall") for \(store.meal). You cannot change or repeat this vote today.") }
         }
     }
@@ -114,7 +112,8 @@ struct Notice: View {
     var body: some View { Label(text, systemImage: icon).font(.footnote).padding(14).frame(maxWidth: .infinity, alignment: .leading).background(Color.cardinal.opacity(0.07), in: RoundedRectangle(cornerRadius: 14)) }
 }
 struct HallCard: View {
-    let menu: HallMenu; let probability: Double?; let showPrediction: Bool; let locked: Bool; let chosen: Bool; let action: () -> Void
+    let menu: HallMenu; let probability: Double?; let locked: Bool; let chosen: Bool; let action: () -> Void
+    @State private var menuExpanded = false
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack(alignment: .top) {
@@ -127,14 +126,14 @@ struct HallCard: View {
             }
             if menu.available {
                 Text(menu.items.prefix(3).map(\.name).joined(separator: " · ")).font(.subheadline).fixedSize(horizontal: false, vertical: true)
-                if showPrediction, let probability {
+                if let probability {
                     HStack(alignment: .firstTextBaseline) {
                         Text(probability, format: .percent.precision(.fractionLength(1))).font(.system(size: 30, weight: .bold, design: .rounded)).foregroundStyle(Color.cardinal)
                         Text("estimated top choice").font(.caption).foregroundStyle(.secondary)
                     }
                     ProgressView(value: probability).tint(.cardinal).accessibilityLabel("Preference probability")
                 }
-                DisclosureGroup("Full menu") {
+                DisclosureGroup("Full menu", isExpanded: $menuExpanded) {
                     VStack(alignment: .leading, spacing: 14) {
                         ForEach(Array(menu.stations.enumerated()), id: \.offset) { _, station in
                             Text(station.name).font(.subheadline.bold()).padding(.top, 6)
@@ -152,6 +151,10 @@ struct HallCard: View {
             } else { Text(menu.message).font(.subheadline).foregroundStyle(.secondary) }
         }.padding(20).background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 22))
             .overlay(RoundedRectangle(cornerRadius: 22).stroke(chosen ? Color.cardinal : Color.primary.opacity(0.06), lineWidth: 1))
+            .contentShape(RoundedRectangle(cornerRadius: 22))
+            .onTapGesture {
+                if menuExpanded { withAnimation { menuExpanded = false } }
+            }
     }
 }
 struct OnboardingView: View {

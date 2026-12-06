@@ -35,8 +35,8 @@ In `.env`, set `DECISION_PROVIDER=jev` and `TYPESAFE_API_KEY=...`, then restart 
 ## Behavior and data
 
 - Three hall cards include full menus, missing-data states, and option probabilities (not the provider's separate confidence statistic).
-- New votes save the current profile and whether predictions were revealed, supporting later held-out evaluation.
-- Predictions initially stay hidden so you can record a choice without being influenced by them. Tap **Reveal predictions** if you want a recommendation first. Voting also reveals predictions.
+- Probabilities appear on each card as soon as predictions load. Votes record whether predictions were visible; these votes are excluded from blind preference evaluation.
+- Expand **Full menu** to see every dish. Tap the card or its menu contents to collapse it; the dropdown and voting button keep their own actions.
 - Votes are final for the Los Angeles calendar date, across meals and app restarts. The confirmation dialog makes this explicit. This is local single-device storage, not a tamper-proof multi-user service.
 - Meal changes clear prior results; date/meal validation and request-generation checks reject stale responses.
 - Tap answers are stored as explicit preferences, alongside optional manual preferences. These take priority over older feedback. Preferences shows your answers and lets you retake the three questions without clearing votes. Legacy inferences remain removable.

@@ -125,7 +125,7 @@ struct HallCard: View {
                 Image(menu.id)
                     .renderingMode(.template).resizable().scaledToFit()
                     .frame(width: 108, height: 60, alignment: .trailing)
-                    .foregroundStyle(Color.cardinal)
+                    .foregroundStyle(Color.primary)
                     .accessibilityHidden(true)
             }
             if menu.available {

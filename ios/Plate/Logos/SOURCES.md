@@ -1,6 +1,6 @@
 # Dining hall wordmarks
 
-These transparent app assets are derived from USC Hospitality's published venue artwork, retrieved December 5, 2026. They are background-removed adaptations made with the built-in image generation tool, not original vector master files. USC retains the underlying marks. The app renders the alpha masks in cardinal; photographs are not bundled.
+These transparent app assets are derived from USC Hospitality's published venue artwork, retrieved December 5, 2026. They are background-removed adaptations made with the built-in image generation tool, not original vector master files. USC retains the underlying marks. The app renders the alpha masks using the adaptive primary foreground color (black in light mode, white in dark mode); photographs are not bundled.
 
 - `evk.png`: https://hospitality.usc.edu/dining-locations/everybodys-kitchen/ — https://hospitality.usc.edu/wp-content/uploads/2025/06/EVK_1100x1100.jpg
 - `parkside.png`: https://hospitality.usc.edu/dining-locations/parkside-restaurant-grill/ — https://hospitality.usc.edu/wp-content/uploads/2025/06/Parkside_1100x1100.jpg

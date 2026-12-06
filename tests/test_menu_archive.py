@@ -1,4 +1,6 @@
 import copy
+import sqlite3
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -21,7 +23,7 @@ class ArchiveTests(unittest.TestCase):
                         menu['meal'] = meal
                         save_menu(db,menu)
             self.assertEqual(db.execute('select count(*) from menu_contents').fetchone()[0],3)
-            self.assertEqual(db.execute('select count(*) from menu_occurrences').fetchone()[0],12)
+            self.assertEqual(db.execute('select count(*) from meal_options').fetchone()[0],12)
         options = comparisons(self.path)
         self.assertEqual(len(options),2) # repeated lineups skipped, meal category preserved
         for item in options:
@@ -32,6 +34,25 @@ class ArchiveTests(unittest.TestCase):
             result=next_comparison(engine,{'answeredIDs':[c['id'] for c in options]},self.path)
         self.assertIsNone(result['comparison'])
         self.assertEqual(result['target'],10)
+    def test_legacy_migration_preserves_all_links_and_is_idempotent(self):
+        with sqlite3.connect(self.path) as db:
+            db.executescript("CREATE TABLE menu_contents(id TEXT PRIMARY KEY, stations_json TEXT NOT NULL); CREATE TABLE menu_occurrences(date TEXT,hall TEXT,meal TEXT,content_id TEXT,status TEXT,PRIMARY KEY(date,hall,meal));")
+            db.execute('INSERT INTO menu_contents VALUES (?,?)', ('content', '[]'))
+            for day in ['2026-11-01','2026-11-02']:
+                for hall in ['evk','parkside','university-village']:
+                    db.execute('INSERT INTO menu_occurrences VALUES (?,?,?,?,?)', (day,hall,'dinner','content','available'))
+                db.execute('INSERT INTO menu_occurrences VALUES (?,?,?,?,?)', (day,'evk','breakfast',None,'missing'))
+        for _ in range(2):
+            with connect(self.path) as db:
+                self.assertEqual(db.execute('SELECT count(*) FROM days').fetchone()[0],2)
+                self.assertEqual(db.execute('SELECT count(*) FROM meal_periods').fetchone()[0],4)
+                self.assertEqual(db.execute('SELECT count(*) FROM meal_options').fetchone()[0],8)
+                self.assertEqual(db.execute('SELECT count(*) FROM menu_contents').fetchone()[0],1)
+                self.assertEqual(db.execute('PRAGMA foreign_key_check').fetchall(),[])
+                with self.assertRaises(sqlite3.IntegrityError):
+                    db.execute("INSERT INTO meal_options VALUES (1,'fourth-hall','content','available')")
+        self.assertTrue(self.path.with_suffix('.pre-days.sqlite3').exists())
+
     def test_content_normalizes_order_but_preserves_real_changes(self):
         menu=demo_menus('2026-11-01','lunch')[0]
         with connect(self.path) as db:

@@ -44,8 +44,8 @@ with connect() as db, concurrent.futures.ThreadPoolExecutor(max_workers=6) as po
     db.commit()
     summary = {'from':dates[-1], 'through':dates[0], 'hallDays':done, 'errors':errors,
                'uniqueMenus':db.execute('SELECT count(*) FROM menu_contents').fetchone()[0],
-               'occurrences':db.execute('SELECT count(*) FROM menu_occurrences').fetchone()[0],
-               'availableOccurrences':db.execute("SELECT count(*) FROM menu_occurrences WHERE status='available'").fetchone()[0]}
+               'occurrences':db.execute('SELECT count(*) FROM meal_options').fetchone()[0],
+               'availableOccurrences':db.execute("SELECT count(*) FROM meal_options WHERE status='available'").fetchone()[0]}
 summary['uniqueComparisons'] = len(comparisons())
 print(json.dumps(summary, indent=2))
 (DB.parent / 'menu-archive-report.json').write_text(json.dumps(summary,indent=2))

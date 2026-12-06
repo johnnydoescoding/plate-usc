@@ -159,7 +159,15 @@ the preceding 30 complete Los Angeles dates. `--through YYYY-MM-DD` pins the end
 date. The backend stores the archive in ignored `data/menus.sqlite3`:
 
 - `menu_contents`: one content-hashed copy of each unique station/dish/label menu.
-- `menu_occurrences`: date, hall and meal references to that content, plus availability.
+- `days`: one row per calendar date.
+- `meal_periods`: one breakfast/brunch/lunch/dinner category per day.
+- `meal_options`: up to three hall options per period, referencing unique menu content
+  with explicit availability; missing menus have no content reference.
+
+The old occurrence table migrates automatically and transactionally, with a
+`data/menus.pre-days.sqlite3` backup created before migration. The current archive
+has 30 days, 120 meal periods, 360 hall-option records and 228 unique menus.
+Foreign keys and uniqueness constraints prevent duplicate categories or hall slots.
 
 Repeated menus share content records across dates/halls/meals. Date/meal associations
 are retained. Missing menus are recorded as missing, never fabricated; failed/stale

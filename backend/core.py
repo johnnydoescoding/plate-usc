@@ -181,19 +181,36 @@ class Engine:
             return json.loads(response.read(2_000_000))
 
     def menus(self, date, meal):
+        return self.menus_for_meals(date, (meal,))[meal]
+
+    def menus_for_meals(self, date, meals):
         if self.mode == "demo":
-            return demo_menus(date, meal)
+            return {meal: demo_menus(date, meal) for meal in meals}
         y, m, d = date.split("-")
         def one(hall):
             try:
                 raw = self.cached((hall, date), lambda: self.json_request(
                     f"https://hospitality.usc.edu/wp-json/hsp-api/v1/get-res-dining-menus/{hall}?y={y}&m={m}&d={d}"))
-                return normalize_menu(raw, hall, date, meal)
+                return {meal: normalize_menu(raw, hall, date, meal) for meal in meals}
             except Exception:
-                return {"id": hall, "name": HALLS[hall][0], "date": date, "meal": meal,
-                        "status": "missing", "message": "Menu could not be retrieved or validated.", "stations": []}
+                return {meal: {"id": hall, "name": HALLS[hall][0], "date": date, "meal": meal,
+                        "status": "missing", "fetchFailed": True,
+                        "message": "Menu could not be retrieved or validated.", "stations": []} for meal in meals}
         with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
-            return list(pool.map(one, HALLS))
+            halls = list(pool.map(one, HALLS))
+        return {meal: [hall[meal] for hall in halls] for meal in meals}
+
+    def meal_availability(self, request):
+        date = request['date']
+        dt.date.fromisoformat(date)
+        menus = self.menus_for_meals(date, MEALS)
+        def status(halls):
+            if any(m['status'] == 'available' for m in halls):
+                return 'available'
+            if any(m.get('fetchFailed') or m['status'] == 'stale' for m in halls):
+                return 'unknown'
+            return 'missing'
+        return {'date': date, 'meals': {meal: status(halls) for meal, halls in menus.items()}}
 
     def choice(self, state, instructions, options):
         body = self.provider.request(state, instructions, options)

@@ -49,9 +49,12 @@ struct TodayView: View {
                         Text("What sounds\ngood today?").font(.system(size: 38, weight: .bold, design: .serif))
                         Text("Three halls. A little less deciding.").foregroundStyle(.secondary)
                     }
-                    Picker("Meal period", selection: $store.meal) {
-                        ForEach(store.meals, id: \.self) { Text($0.capitalized).tag($0) }
-                    }.pickerStyle(.segmented)
+                    HStack(spacing: 6) {
+                        ForEach(store.meals, id: \.self) { meal in
+                            MealOption(meal: meal, status: store.mealAvailability?.meals[meal] ?? "unknown",
+                                       selected: store.meal == meal) { store.meal = meal }
+                        }
+                    }.accessibilityElement(children: .contain).accessibilityLabel("Meal period")
                     if store.busy {
                         ProgressView("Finding your \(store.meal) picks…").frame(maxWidth: .infinity).padding(30)
                     } else if let result = store.recommendation {
@@ -93,6 +96,30 @@ struct TodayView: View {
             .refreshable { await store.refresh() }
             .sheet(isPresented: $showConnection) { ConnectionView() }
         }
+    }
+}
+struct MealOption: View {
+    let meal: String
+    let status: String
+    let selected: Bool
+    let action: () -> Void
+    @Environment(\.colorScheme) private var scheme
+    private var color: Color {
+        if status == "available" { return scheme == .dark ? .green : Color(red: 0.1, green: 0.42, blue: 0.23) }
+        if status == "missing" { return Color.red.opacity(0.6) }
+        return .secondary
+    }
+    var body: some View {
+        Button(action: action) {
+            Text(meal.capitalized).font(.caption.weight(.semibold))
+                .lineLimit(1).minimumScaleFactor(0.8)
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .foregroundStyle(color)
+                .background(color.opacity(status == "missing" ? 0.06 : 0.12), in: RoundedRectangle(cornerRadius: 10))
+                .overlay(RoundedRectangle(cornerRadius: 10).stroke(selected ? Color.primary : color.opacity(0.25), lineWidth: selected ? 2 : 1))
+        }.buttonStyle(.plain)
+            .accessibilityValue(status == "available" ? "Menu available" : status == "missing" ? "No menus at any hall" : "Availability unknown")
+            .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
 func hallName(_ id: String) -> String { ["evk": "EVK", "parkside": "Parkside", "university-village": "USC Village"][id] ?? id }

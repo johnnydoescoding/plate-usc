@@ -19,6 +19,30 @@ class BackendTests(unittest.TestCase):
         r = self.engine.recommend(self.request)
         self.assertEqual(max(r['probabilities'],key=r['probabilities'].get),'university-village')
         validate_distribution(r['probabilities'],HALLS)
+    def test_meal_availability_checks_all_meals_without_ai(self):
+        self.engine.mode = 'live'
+        def fetch(url):
+            hall = url.split('/get-res-dining-menus/')[1].split('?')[0]
+            meals = [{'name': 'Dinner', 'stations': [{'station': 'Hot Line', 'menu': [{'item': 'Curry'}]}]}]
+            if hall == 'evk': meals.append({'name': 'Lunch', 'stations': [{'menu': [{'item': 'Tacos'}]}]})
+            return {'date': '20261205', 'location': HALLS[hall][1], 'meals': meals}
+        with patch.object(self.engine, 'json_request', side_effect=fetch) as network, patch.object(self.engine, 'choice', side_effect=AssertionError('No AI needed')):
+            result = self.engine.meal_availability({'date': '2026-12-05'})
+            self.assertEqual(result['meals'], {'breakfast': 'missing', 'brunch': 'missing', 'lunch': 'available', 'dinner': 'available'})
+            self.assertEqual(network.call_count, 3)
+            self.engine.menus('2026-12-05', 'dinner')
+            self.assertEqual(network.call_count, 3)
+
+    def test_meal_availability_does_not_confuse_errors_with_missing(self):
+        self.engine.mode = 'live'
+        def fetch(url):
+            hall = url.split('/get-res-dining-menus/')[1].split('?')[0]
+            if hall == 'parkside': raise TimeoutError()
+            return {'date': '20261205', 'location': HALLS[hall][1], 'meals': []}
+        with patch.object(self.engine, 'json_request', side_effect=fetch):
+            self.assertEqual(set(self.engine.meal_availability({'date': '2026-12-05'})['meals'].values()), {'unknown'})
+        with patch.object(self.engine, 'menus_for_meals', return_value={'lunch': [{'status': 'available'}, {'status': 'missing', 'fetchFailed': True}]}):
+            self.assertEqual(self.engine.meal_availability({'date': '2026-12-05'})['meals']['lunch'], 'available')
     def test_distribution_rejects_invalid(self):
         for p in [{'a':-1,'b':2},{'a':float('nan'),'b':1},{'a':.8,'b':.8},{'a':True,'b':0},{'a':1}]:
             with self.assertRaises(ValueError): validate_distribution(p,['a','b'])

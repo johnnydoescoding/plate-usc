@@ -26,6 +26,7 @@ enum AccessToken {
     @Published var state = LocalState()
     @Published var meal = "lunch"
     @Published var recommendation: Recommendation?
+    @Published var mealAvailability: MealAvailability?
     @Published var onboarding: TasteResult?
     @Published var busy = false
     @Published var onboardingBusy = false
@@ -69,7 +70,7 @@ enum AccessToken {
         do {
             try AccessToken.save(token)
             var next = state; next.backendURL = parsed.absoluteString.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
-            try commit(next); recommendation = nil; generation = UUID(); return true
+            try commit(next); recommendation = nil; mealAvailability = nil; generation = UUID(); return true
         } catch { self.error = error.localizedDescription; return false }
     }
     private func post<T: Decodable>(_ route: String, body: Data) async throws -> T {
@@ -89,6 +90,8 @@ enum AccessToken {
     func refresh() async {
         let id = UUID(); generation = id
         let selected = meal; let today = CampusClock.day()
+        if mealAvailability?.date != today { mealAvailability = nil }
+        async let availability: Void = refreshAvailability(date: today, generation: id)
         recommendation = nil; busy = true
         struct Request: Encodable { let date: String; let meal: String; let profile: Profile; let history: [Vote] }
         do {
@@ -101,6 +104,19 @@ enum AccessToken {
             if generation == id && !Task.isCancelled { self.error = "Could not load this meal. " + error.localizedDescription }
         }
         if generation == id { busy = false }
+        await availability
+    }
+    private func refreshAvailability(date: String, generation id: UUID) async {
+        struct Request: Encodable { let date: String }
+        do {
+            let response: MealAvailability = try await post("/meal-availability", body: JSONEncoder().encode(Request(date: date)))
+            try response.validate(date: date)
+            guard generation == id, !Task.isCancelled, CampusClock.day() == date else { return }
+            mealAvailability = response
+        } catch {
+            // A failed request is unknown availability, not proof that all halls have no menu.
+            if generation == id { mealAvailability = nil }
+        }
     }
     func loadPair() async {
         guard !onboardingBusy else { return }

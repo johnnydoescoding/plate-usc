@@ -35,6 +35,7 @@ In `.env`, set `DECISION_PROVIDER=jev` and `TYPESAFE_API_KEY=...`, then restart 
 ## Behavior and data
 
 - Three hall cards include full menus, missing-data states, and option probabilities (not the provider's separate confidence statistic).
+- Meal buttons are green when at least one hall has a menu, muted red when all three have no menu, and neutral while availability is unknown. Every meal remains tappable; an outline identifies the selected meal. Availability checks all meal periods from USC's cached daily menus without AI calls.
 - Probabilities appear on each card as soon as predictions load. Votes record whether predictions were visible; these votes are excluded from blind preference evaluation.
 - Expand **Full menu** to see every dish. Tap the card or its menu contents to collapse it; the dropdown and voting button keep their own actions.
 - Cards highlight a themed bar from the published menu, prioritizing Hot Line, Bistro, then Grill. Everyday salad, deli, and waffle bars are excluded from this highlight. If no themed bar is found, the card says **No specials**. The full menu keeps every station and dish together.

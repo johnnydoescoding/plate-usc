@@ -5,6 +5,11 @@ import Foundation
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         let repo = LocalRepository(url: directory.appendingPathComponent("state.json"))
         let date = "2026-12-05"
+        var availability = MealAvailability(date: date, meals: ["breakfast": "missing", "brunch": "unknown", "lunch": "available", "dinner": "available"])
+        try availability.validate(date: date)
+        do { try availability.validate(date: "2026-12-06"); fatalError("Stale meal availability accepted") } catch PlateError.invalidResponse {}
+        availability.meals.removeValue(forKey: "dinner")
+        do { try availability.validate(date: date); fatalError("Incomplete meal availability accepted") } catch PlateError.invalidResponse {}
         let item = MenuItem(name: "Grilled chicken", labels: [])
         let menu = HallMenu(id: "evk", name: "EVK", date: date, meal: "lunch", status: "available", message: "", stations: [Station(name: "Hot line", items: [item])])
         precondition(menu.featuredSpecialty == nil)

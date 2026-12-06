@@ -98,3 +98,7 @@ The earlier baseline lock tests describe historical behavior. The current app sa
 ## Reduced choice storage
 
 Saved choices no longer include probabilities or a profile copy. Loading legacy state atomically rewrites it without those per-choice fields, preserving the current top-level profile and choice history. Migration and new-encoding assertions cover this behavior. Current displayed predictions remain available in memory. Historical backend request traces and previously shared exports are separate from the local choice file and are not rewritten by this migration.
+
+## Meal availability colors
+
+All meal options stay tappable. Green means at least one valid hall menu; muted red means all three lack a menu; neutral means loading or unknown (including failed/stale source responses). The selected meal has a distinct outline. The new `/meal-availability` route checks all periods using three daily hall responses and makes no AI calls. All 24 Python tests, Swift checks, and simulator build pass. Tests cover partial hall availability, entirely absent meals, source failures, cached menu reuse, and stale/incomplete client responses. Visual interaction checks remain pending in the user's simulator.

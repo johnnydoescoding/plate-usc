@@ -31,7 +31,7 @@ class Handler(BaseHTTPRequestHandler):
         token = os.environ.get("PLATE_ACCESS_TOKEN", "")
         if token and not hmac.compare_digest(self.headers.get("Authorization", ""), "Bearer " + token):
             return self.reply(401, {"error": "Set the matching backend access token in Plate Settings."})
-        if self.path not in ("/recommend", "/onboarding", "/taste-onboarding"):
+        if self.path not in ("/recommend", "/onboarding", "/taste-onboarding", "/meal-availability"):
             return self.reply(404, {"error": "Not found"})
         try:
             length = int(self.headers.get("Content-Length", "0"))
@@ -40,7 +40,9 @@ class Handler(BaseHTTPRequestHandler):
             body = json.loads(self.rfile.read(length))
             if not isinstance(body, dict):
                 raise ValueError("Expected an object")
-            if self.path == "/taste-onboarding":
+            if self.path == "/meal-availability":
+                result = engine.meal_availability(body)
+            elif self.path == "/taste-onboarding":
                 result = taste_onboarding(engine, body)
             else:
                 result = engine.recommend(body) if self.path == "/recommend" else engine.onboarding(body)

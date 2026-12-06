@@ -34,6 +34,14 @@ struct HallMenu: Codable, Identifiable, Hashable {
         return nil
     }
 }
+struct MealAvailability: Decodable {
+    var date: String
+    var meals: [String: String]
+    func validate(date expected: String) throws {
+        guard date == expected, Set(meals.keys) == Set(["breakfast", "brunch", "lunch", "dinner"]),
+              meals.values.allSatisfy({ ["available", "missing", "unknown"].contains($0) }) else { throw PlateError.invalidResponse }
+    }
+}
 struct Recommendation: Codable {
     var date: String; var meal: String; var mode: String; var menus: [HallMenu]
     var partial: Bool; var probabilities: [String: Double]; var predictionStatus: String

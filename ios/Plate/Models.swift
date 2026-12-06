@@ -6,13 +6,21 @@ struct Profile: Codable {
     var inferences: [String: String] = [:]
     var tastePreferences: [String: String]? = nil
 }
-struct MenuItem: Codable, Hashable { var name: String; var labels: [String] }
+struct MenuItem: Codable, Hashable { var name: String; var labels: [String]; var isStaple: Bool? = nil }
 struct Station: Codable, Hashable { var name: String; var items: [MenuItem] }
 struct HallMenu: Codable, Identifiable, Hashable {
     var id: String; var name: String; var date: String; var meal: String
     var status: String; var message: String; var stations: [Station]
     var available: Bool { status == "available" && stations.contains { !$0.items.isEmpty } }
     var items: [MenuItem] { stations.flatMap(\.items) }
+    var rotatingItems: [MenuItem] { items.filter { $0.isStaple != true } }
+    var stapleItems: [MenuItem] { items.filter { $0.isStaple == true } }
+    func sections(staples: Bool) -> [Station] {
+        stations.compactMap { station in
+            let filtered = station.items.filter { ($0.isStaple == true) == staples }
+            return filtered.isEmpty ? nil : Station(name: station.name, items: filtered)
+        }
+    }
 }
 struct Recommendation: Codable {
     var date: String; var meal: String; var mode: String; var menus: [HallMenu]

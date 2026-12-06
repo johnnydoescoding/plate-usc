@@ -7,6 +7,12 @@ import Foundation
         let date = "2026-12-05"
         let item = MenuItem(name: "Grilled chicken", labels: [])
         let menu = HallMenu(id: "evk", name: "EVK", date: date, meal: "lunch", status: "available", message: "", stations: [Station(name: "Hot line", items: [item])])
+        var grouped = menu
+        grouped.stations[0].items.append(MenuItem(name: "Bread", labels: ["Wheat"], isStaple: true))
+        precondition(grouped.rotatingItems == [item] && grouped.stapleItems.count == 1)
+        precondition(grouped.sections(staples: true)[0].items[0].labels == ["Wheat"])
+        let legacyItem = try JSONDecoder().decode(MenuItem.self, from: Data(#"{"name":"Rice","labels":[]}"#.utf8))
+        precondition(legacyItem.isStaple == nil)
         var result = Recommendation(date: date, meal: "lunch", mode: "live", menus: [menu], partial: true, probabilities: ["evk": 1], predictionStatus: "ready", message: "", traceID: "test", provider: "cloudflare")
         try result.validate(date: date, meal: "lunch")
         var state = LocalState(); state.profile.likes = ["chicken"]

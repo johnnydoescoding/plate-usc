@@ -30,11 +30,11 @@ def descriptions(preferences):
         if option: result.append({'question':q['title'],'answer':option['label']})
     return result
 
-def history(engine, today):
-    """Use the preceding seven campus dates, across all meal periods; never invent history."""
+def history(engine, today, days=7, meal=None):
+    """Read preceding campus dates; optionally retain one meal's complete menu."""
     from core import HALLS, MEALS, normalize_menu
     day=dt.date.fromisoformat(today)
-    dates=[(day-dt.timedelta(days=i)).isoformat() for i in range(1,8)]
+    dates=[(day-dt.timedelta(days=i)).isoformat() for i in range(1,days+1)]
     archive=Path(__file__).resolve().parents[1]/'data/menu-history'
     def one(task):
         date,hall=task
@@ -44,7 +44,7 @@ def history(engine, today):
             else:
                 raw=engine.cached((hall,date),lambda:engine.json_request(
                     f'https://hospitality.usc.edu/wp-json/hsp-api/v1/get-res-dining-menus/{hall}?y={y}&m={m}&d={d}', timeout=8))
-            menus=[normalize_menu(raw,hall,date,meal) for meal in MEALS]
+            menus=[normalize_menu(raw,hall,date,period) for period in ([meal] if meal else MEALS)]
             valid=[m for m in menus if m['status']=='available']
             if valid and not path.exists():
                 archive.mkdir(parents=True,exist_ok=True)
@@ -53,12 +53,15 @@ def history(engine, today):
                 temp=path.with_suffix('.'+str(uuid.uuid4())+'.tmp')
                 temp.write_text(json.dumps(raw)); temp.replace(path)
             names=sorted({i['name'] for m in valid for s in m['stations'] for i in s['items']})
-            return {'date':date,'hall':hall,'dishes':names[:45]} if names else None
+            if not names: return None
+            snapshot={'date':date,'hall':hall,'dishes':names[:45]}
+            if meal: snapshot['menu']=valid[0]
+            return snapshot
         except Exception:
             return None
     with concurrent.futures.ThreadPoolExecutor(max_workers=7) as pool:
         snapshots=[x for x in pool.map(one,[(d,h) for d in dates for h in HALLS]) if x]
-    return {'from':dates[-1],'through':dates[0],'snapshotCount':len(snapshots),'expectedSnapshots':21,
+    return {'from':dates[-1],'through':dates[0],'snapshotCount':len(snapshots),'expectedSnapshots':days*len(HALLS),
             'snapshots':snapshots,'status':'available' if snapshots else 'unavailable'}
 
 def onboarding(engine, request):

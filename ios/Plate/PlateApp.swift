@@ -114,6 +114,7 @@ struct Notice: View {
 struct HallCard: View {
     let menu: HallMenu; let probability: Double?; let locked: Bool; let chosen: Bool; let action: () -> Void
     @State private var menuExpanded = false
+    @State private var staplesExpanded = false
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack(alignment: .top) {
@@ -125,7 +126,8 @@ struct HallCard: View {
                 Image(systemName: menu.id == "parkside" ? "leaf" : menu.id == "evk" ? "house" : "building.2").font(.title2).foregroundStyle(Color.cardinal)
             }
             if menu.available {
-                Text(menu.items.prefix(3).map(\.name).joined(separator: " · ")).font(.subheadline).fixedSize(horizontal: false, vertical: true)
+                Text(menu.rotatingItems.isEmpty ? "Your everyday favorites are available below." : menu.rotatingItems.prefix(3).map(\.name).joined(separator: " · "))
+                    .font(.subheadline).fixedSize(horizontal: false, vertical: true)
                 if let probability {
                     HStack(alignment: .firstTextBaseline) {
                         Text(probability, format: .percent.precision(.fractionLength(1))).font(.system(size: 30, weight: .bold, design: .rounded)).foregroundStyle(Color.cardinal)
@@ -135,13 +137,33 @@ struct HallCard: View {
                 }
                 DisclosureGroup("Full menu", isExpanded: $menuExpanded) {
                     VStack(alignment: .leading, spacing: 14) {
-                        ForEach(Array(menu.stations.enumerated()), id: \.offset) { _, station in
+                        if !menu.stapleItems.isEmpty && !menu.rotatingItems.isEmpty {
+                            Text("Today's dishes").font(.headline)
+                        }
+                        ForEach(Array(menu.sections(staples: false).enumerated()), id: \.offset) { _, station in
                             Text(station.name).font(.subheadline.bold()).padding(.top, 6)
                             ForEach(Array(station.items.enumerated()), id: \.offset) { _, item in
                                 VStack(alignment: .leading, spacing: 3) {
                                     Text(item.name).font(.subheadline)
                                     if !item.labels.isEmpty { Text(item.labels.joined(separator: " · ")).font(.caption2).foregroundStyle(.secondary) }
                                 }
+                            }
+                        }
+                        if !menu.stapleItems.isEmpty {
+                            DisclosureGroup("Everyday staples (\(menu.stapleItems.count))", isExpanded: $staplesExpanded) {
+                                VStack(alignment: .leading, spacing: 14) {
+                                    Text("Regularly served here at \(menu.meal), based on recent menus.")
+                                        .font(.caption).foregroundStyle(.secondary)
+                                    ForEach(Array(menu.sections(staples: true).enumerated()), id: \.offset) { _, station in
+                                        Text(station.name).font(.subheadline.bold())
+                                        ForEach(Array(station.items.enumerated()), id: \.offset) { _, item in
+                                            VStack(alignment: .leading, spacing: 3) {
+                                                Text(item.name).font(.subheadline)
+                                                if !item.labels.isEmpty { Text(item.labels.joined(separator: " · ")).font(.caption2).foregroundStyle(.secondary) }
+                                            }
+                                        }
+                                    }
+                                }.frame(maxWidth: .infinity, alignment: .leading).padding(.top, 8)
                             }
                         }
                     }.frame(maxWidth: .infinity, alignment: .leading)
@@ -155,6 +177,7 @@ struct HallCard: View {
             .onTapGesture {
                 if menuExpanded { withAnimation { menuExpanded = false } }
             }
+            .onChange(of: menuExpanded) { _, expanded in if !expanded { staplesExpanded = false } }
     }
 }
 struct OnboardingView: View {

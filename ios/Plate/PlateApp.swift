@@ -122,11 +122,7 @@ struct HallCard: View {
                     Text(menu.available ? "\(menu.items.count) dishes · \(menu.meal.capitalized)" : menu.status.capitalized).font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer()
-                Image(menu.id)
-                    .renderingMode(.template).resizable().scaledToFit()
-                    .frame(width: 108, height: 60, alignment: .trailing)
-                    .foregroundStyle(Color.primary)
-                    .accessibilityHidden(true)
+                DiningLogo(hall: menu.id)
             }
             if menu.available {
                 VStack(alignment: .leading, spacing: 4) {
@@ -163,6 +159,27 @@ struct HallCard: View {
             .onTapGesture {
                 if menuExpanded { withAnimation { menuExpanded = false } }
             }
+    }
+}
+struct DiningLogo: View {
+    let hall: String
+    private var logo: UIImage? {
+        guard let url = Bundle.main.url(forResource: hall, withExtension: "png") else { return nil }
+        return UIImage(contentsOfFile: url.path)
+    }
+    var body: some View {
+        Group {
+            if let logo {
+                Image(uiImage: logo).renderingMode(.original).resizable().scaledToFit()
+            } else {
+                Text(hallName(hall)).font(.caption.bold()).foregroundStyle(.black)
+            }
+        }
+        .frame(width: 108, height: 60)
+        .padding(4)
+        .background(.white, in: RoundedRectangle(cornerRadius: 8))
+        .fixedSize()
+        .accessibilityHidden(true)
     }
 }
 struct OnboardingView: View {

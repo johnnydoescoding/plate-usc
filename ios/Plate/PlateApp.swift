@@ -36,18 +36,22 @@ struct TodayView: View {
     @EnvironmentObject var store: PlateStore
     @Environment(\.scenePhase) var phase
     @State private var showConnection = false
+    @State private var now = Date()
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 22) {
                     HStack {
-                        Label("USC DINING", systemImage: "sun.max").font(.caption.weight(.semibold)).tracking(2)
+                        DatePicker("Menu date", selection: $store.menuDate, displayedComponents: .date)
+                            .labelsHidden().datePickerStyle(.compact)
+                            .environment(\.timeZone, TimeZone(identifier: "America/Los_Angeles")!)
                         Spacer()
-                        Text(CampusClock.day()).font(.caption.monospacedDigit())
+                        Text("\(CampusClock.time(now)) PT").font(.caption.monospacedDigit())
+                            .accessibilityLabel("Current Los Angeles time, \(CampusClock.time(now))")
                     }.foregroundStyle(.secondary)
                     HStack(spacing: 6) {
                         ForEach(store.meals, id: \.self) { meal in
-                            MealOption(meal: meal, status: store.mealAvailability?.meals[meal] ?? "unknown",
+                            MealOption(meal: meal, status: store.mealAvailability?.date == store.menuDay ? store.mealAvailability?.status(for: meal, at: now) ?? "unknown" : "unknown",
                                        selected: store.meal == meal) { store.meal = meal }
                         }
                     }.accessibilityElement(children: .contain).accessibilityLabel("Meal period")
@@ -60,7 +64,7 @@ struct TodayView: View {
                         ForEach(result.menus) { menu in
                             HallCard(menu: menu, probability: result.probabilities[menu.id],
                                      locked: !menu.available,
-                                     chosen: store.todayVote?.hall == menu.id && store.todayVote?.meal == menu.meal) {
+                                     chosen: store.todayVote?.date == result.date && store.todayVote?.hall == menu.id && store.todayVote?.meal == menu.meal) {
                                 store.vote(menu.id, predictionSeen: !result.probabilities.isEmpty)
                             }
                         }
@@ -80,7 +84,11 @@ struct TodayView: View {
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) { Button { Task { await store.refresh() } } label: { Image(systemName: "arrow.clockwise") }.disabled(store.busy).accessibilityLabel("Refresh menus") }
             }
-            .task(id: store.meal) { await store.refresh() }
+            .task(id: store.meal + store.menuDay) { await store.refresh() }
+            .onReceive(Timer.publish(every: 30, on: .main, in: .common).autoconnect()) { value in
+                if store.menuDay == CampusClock.day(now) { store.menuDate = value }
+                now = value
+            }
             .onChange(of: phase) { _, value in if value == .active { Task { await store.refresh() } } }
             .refreshable { await store.refresh() }
             .sheet(isPresented: $showConnection) { ConnectionView() }
@@ -95,7 +103,7 @@ struct MealOption: View {
     @Environment(\.colorScheme) private var scheme
     private var color: Color {
         if status == "available" { return scheme == .dark ? .green : Color(red: 0.1, green: 0.42, blue: 0.23) }
-        if status == "missing" { return Color.red.opacity(0.6) }
+        if status == "missing" || status == "expired" { return Color.red.opacity(0.6) }
         return .secondary
     }
     var body: some View {
@@ -104,10 +112,10 @@ struct MealOption: View {
                 .lineLimit(1).minimumScaleFactor(0.8)
                 .frame(maxWidth: .infinity, minHeight: 44)
                 .foregroundStyle(color)
-                .background(color.opacity(status == "missing" ? 0.06 : 0.12), in: RoundedRectangle(cornerRadius: 10))
+                .background(color.opacity(status == "missing" || status == "expired" ? 0.06 : 0.12), in: RoundedRectangle(cornerRadius: 10))
                 .overlay(RoundedRectangle(cornerRadius: 10).stroke(selected ? Color.primary : color.opacity(0.25), lineWidth: selected ? 2 : 1))
         }.buttonStyle(.plain)
-            .accessibilityValue(status == "available" ? "Menu available" : status == "missing" ? "No menus at any hall" : "Availability unknown")
+            .accessibilityValue(status == "available" ? "Menu available" : status == "expired" ? "Meal period ended" : status == "missing" ? "No menus at any hall" : "Availability unknown")
             .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
@@ -155,8 +163,10 @@ struct HallCard: View {
                         }
                     }.frame(maxWidth: .infinity, alignment: .leading)
                 }.font(.footnote)
-                Button(action: action) { Label(chosen ? "Your saved choice" : "I prefer this one", systemImage: chosen ? "checkmark" : "heart").frame(maxWidth: .infinity).padding(.vertical, 4) }
-                    .buttonStyle(.borderedProminent).disabled(locked)
+                if menu.date == CampusClock.day() {
+                    Button(action: action) { Label(chosen ? "Your saved choice" : "I prefer this one", systemImage: chosen ? "checkmark" : "heart").frame(maxWidth: .infinity).padding(.vertical, 4) }
+                        .buttonStyle(.borderedProminent).disabled(locked)
+                }
             } else { Text(menu.message).font(.subheadline).foregroundStyle(.secondary) }
         }.padding(20).background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 22))
             .overlay(RoundedRectangle(cornerRadius: 22).stroke(chosen ? Color.cardinal : Color.primary.opacity(0.06), lineWidth: 1))

@@ -37,9 +37,17 @@ struct HallMenu: Codable, Identifiable, Hashable {
 struct MealAvailability: Decodable {
     var date: String
     var meals: [String: String]
+    var endsAt: [String: Double]? = nil
+    func status(for meal: String, at now: Date) -> String {
+        if date < CampusClock.day(now) { return "expired" }
+        let status = meals[meal] ?? "unknown"
+        if status == "available", let end = endsAt?[meal], now.timeIntervalSince1970 >= end { return "expired" }
+        return status
+    }
     func validate(date expected: String) throws {
         guard date == expected, Set(meals.keys) == Set(["breakfast", "brunch", "lunch", "dinner"]),
-              meals.values.allSatisfy({ ["available", "missing", "unknown"].contains($0) }) else { throw PlateError.invalidResponse }
+              meals.values.allSatisfy({ ["available", "missing", "unknown"].contains($0) }),
+              (endsAt ?? [:]).allSatisfy({ meals[$0.key] != nil && $0.value.isFinite }) else { throw PlateError.invalidResponse }
     }
 }
 struct Recommendation: Codable {
@@ -96,6 +104,13 @@ enum PlateError: LocalizedError {
     }
 }
 enum CampusClock {
+    static func time(_ date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone(identifier: "America/Los_Angeles")
+        formatter.dateFormat = "h:mm a"
+        return formatter.string(from: date)
+    }
     static func day(_ date: Date = Date()) -> String {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")

@@ -210,7 +210,17 @@ class Engine:
             if any(m.get('fetchFailed') or m['status'] == 'stale' for m in halls):
                 return 'unknown'
             return 'missing'
-        return {'date': date, 'meals': {meal: status(halls) for meal, halls in menus.items()}}
+        from hours import meal_deadlines
+        return {'date': date, 'meals': {meal: status(halls) for meal, halls in menus.items()},
+                'endsAt': meal_deadlines(menus, self.hours_for_date(date), date)}
+
+    def hours_for_date(self, date):
+        if self.mode == 'demo': return {}
+        from hours import fetch_page, parse_hours
+        try:
+            return parse_hours(self.cached('usc-hours', fetch_page, ttl=300), date)
+        except Exception:
+            return {}  # Unknown hours must not invent a closing time.
 
     def choice(self, state, instructions, options):
         body = self.provider.request(state, instructions, options)

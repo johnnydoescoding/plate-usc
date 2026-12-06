@@ -102,3 +102,11 @@ Saved choices no longer include probabilities or a profile copy. Loading legacy 
 ## Meal availability colors
 
 All meal options stay tappable. Green means at least one valid hall menu; muted red means all three lack a menu; neutral means loading or unknown (including failed/stale source responses). The selected meal has a distinct outline. The new `/meal-availability` route checks all periods using three daily hall responses and makes no AI calls. All 24 Python tests, Swift checks, and simulator build pass. Tests cover partial hall availability, entirely absent meals, source failures, cached menu reuse, and stale/incomplete client responses. Visual interaction checks remain pending in the user's simulator.
+
+## Clock, date browsing, and elapsed meals
+
+The date picker requests menus and availability for the selected Los Angeles date. Current PT time updates every 30 seconds; elapsed deadlines turn buttons red without another AI call. Past/future dates remain browsable, with voting limited to today. When following today, the selected date rolls forward at campus midnight. In-flight responses are checked against the selected date and request generation.
+
+The backend parses USC's published schedule date ranges and per-hall rows, including special schedules, closed days, and overnight intervals. Meal deadlines use only halls with valid menus and take the latest applicable closing time, capped by standard meal periods. Unverified hours produce no invented deadline. Sources and the combined brunch-period assumption are documented in README.
+
+All 27 Python tests, shared Swift checks, and simulator build passed. Tests cover regular versus exceptional hours, unsupported dates, early/overnight closings, different hall closing times, missing schedules, exact 4 p.m. expiry, past/future dates, and Pacific-time formatting. Live December 5 data returned brunch ending at 4 p.m. and dinner at 10 p.m.; Parkside's earlier 8 p.m. close does not prematurely expire dinner while EVK/Village remain available. Date-picker interaction and timer behavior still need hands-on simulator verification.

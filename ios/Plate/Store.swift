@@ -25,6 +25,8 @@ enum AccessToken {
 @MainActor final class PlateStore: ObservableObject {
     @Published var state = LocalState()
     @Published var meal = "lunch"
+    @Published var menuDate = Date()
+    var menuDay: String { CampusClock.day(menuDate) }
     @Published var recommendation: Recommendation?
     @Published var mealAvailability: MealAvailability?
     @Published var onboarding: TasteResult?
@@ -89,7 +91,7 @@ enum AccessToken {
     }
     func refresh() async {
         let id = UUID(); generation = id
-        let selected = meal; let today = CampusClock.day()
+        let selected = meal; let today = menuDay
         if mealAvailability?.date != today { mealAvailability = nil }
         async let availability: Void = refreshAvailability(date: today, generation: id)
         recommendation = nil; busy = true
@@ -98,7 +100,7 @@ enum AccessToken {
             let request = Request(date: today, meal: selected, profile: state.profile, history: Array(state.votes.suffix(5)))
             let response: Recommendation = try await post("/recommend", body: JSONEncoder().encode(request))
             try response.validate(date: today, meal: selected)
-            guard generation == id, !Task.isCancelled, CampusClock.day() == today else { return }
+            guard generation == id, !Task.isCancelled, menuDay == today else { return }
             recommendation = response
         } catch {
             if generation == id && !Task.isCancelled { self.error = "Could not load this meal. " + error.localizedDescription }
@@ -111,7 +113,7 @@ enum AccessToken {
         do {
             let response: MealAvailability = try await post("/meal-availability", body: JSONEncoder().encode(Request(date: date)))
             try response.validate(date: date)
-            guard generation == id, !Task.isCancelled, CampusClock.day() == date else { return }
+            guard generation == id, !Task.isCancelled, menuDay == date else { return }
             mealAvailability = response
         } catch {
             // A failed request is unknown availability, not proof that all halls have no menu.
@@ -159,7 +161,8 @@ enum AccessToken {
         do { try commit(next) } catch { self.error = error.localizedDescription }
     }
     func vote(_ hall: String, predictionSeen: Bool = false) {
-        guard let snapshot = recommendation, snapshot.meal == meal, !busy else { return }
+        guard let snapshot = recommendation, snapshot.meal == meal, snapshot.date == menuDay,
+              menuDay == CampusClock.day(), !busy else { return }
         do { state = try repository.voting(state, snapshot: snapshot, hall: hall, today: CampusClock.day(), predictionSeen: predictionSeen) }
         catch { self.error = error.localizedDescription }
     }

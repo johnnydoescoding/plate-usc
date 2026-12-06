@@ -13,6 +13,7 @@ class BackendTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.engine = Engine(mode='demo', log_dir=self.tmp.name)
+        self.engine.hours_for_date = lambda date: {}
         self.request = {'date':'2026-12-05','meal':'lunch','profile':{'likes':['chicken'],'dislikes':['pasta']},'history':[]}
     def tearDown(self): self.tmp.cleanup()
     def test_clear_preference(self):

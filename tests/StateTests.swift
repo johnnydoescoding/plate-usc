@@ -7,6 +7,14 @@ import Foundation
         let date = "2026-12-05"
         var availability = MealAvailability(date: date, meals: ["breakfast": "missing", "brunch": "unknown", "lunch": "available", "dinner": "available"])
         try availability.validate(date: date)
+        let fourPM = ISO8601DateFormatter().date(from: "2026-12-06T00:00:00Z")!
+        availability.endsAt = ["lunch": fourPM.timeIntervalSince1970]
+        precondition(availability.status(for: "lunch", at: fourPM.addingTimeInterval(-1)) == "available")
+        precondition(availability.status(for: "lunch", at: fourPM) == "expired")
+        precondition(availability.status(for: "dinner", at: fourPM.addingTimeInterval(3600)) == "available")
+        precondition(availability.status(for: "dinner", at: fourPM.addingTimeInterval(86400)) == "expired")
+        precondition(availability.status(for: "dinner", at: fourPM.addingTimeInterval(-86400)) == "available")
+        precondition(CampusClock.time(fourPM) == "4:00 PM")
         do { try availability.validate(date: "2026-12-06"); fatalError("Stale meal availability accepted") } catch PlateError.invalidResponse {}
         availability.meals.removeValue(forKey: "dinner")
         do { try availability.validate(date: date); fatalError("Incomplete meal availability accepted") } catch PlateError.invalidResponse {}

@@ -68,7 +68,7 @@ class Handler(BaseHTTPRequestHandler):
         token = os.environ.get("PLATE_ACCESS_TOKEN", "")
         if token and not hmac.compare_digest(self.headers.get("Authorization", ""), "Bearer " + token):
             return self.reply(401, {"error": "Set the matching backend access token in Plate Settings."})
-        if self.path not in ("/recommend", "/onboarding", "/taste-onboarding", "/meal-availability"):
+        if self.path not in ("/recommend", "/onboarding", "/taste-onboarding", "/meal-availability", "/menu-photo"):
             return self.reply(404, {"error": "Not found"})
         try:
             length = int(self.headers.get("Content-Length", "0"))
@@ -77,7 +77,14 @@ class Handler(BaseHTTPRequestHandler):
             body = json.loads(self.rfile.read(length))
             if not isinstance(body, dict):
                 raise ValueError("Expected an object")
-            if self.path == "/meal-availability":
+            if self.path == "/menu-photo":
+                from special_images import photo_for_menu
+                from core import HALLS
+                menu = body.get('menu')
+                if not isinstance(menu, dict) or menu.get('id') not in HALLS or not isinstance(menu.get('stations'), list):
+                    raise ValueError('Invalid saved menu')
+                result = {'photos': photo_for_menu(engine, menu)}
+            elif self.path == "/meal-availability":
                 result = engine.meal_availability(body)
             elif self.path == "/taste-onboarding":
                 result = taste_onboarding(engine, body)

@@ -207,6 +207,8 @@ struct StoryPhotoView: View {
     let photo: StoryPhoto
     let backendURL: String
     @State private var image: UIImage?
+    @State private var loading = true
+    @State private var attempt = 0
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
             if let image {
@@ -216,8 +218,16 @@ struct StoryPhotoView: View {
                 Text(photo.kind == "generated" ? "AI-generated illustration" : "Previous serving\(photo.servedDate.map { " · " + $0 } ?? " · date unknown")")
                     .font(.caption).foregroundStyle(.secondary)
             }
-        }.task(id: backendURL + photo.image) {
+            else if loading {
+                ProgressView("Loading specialty image…").font(.caption)
+                    .frame(maxWidth: .infinity).padding(.vertical, 24)
+            } else {
+                Button("Retry specialty image") { attempt += 1 }.font(.caption)
+            }
+        }.task(id: backendURL + photo.image + String(attempt)) {
             image = nil
+            loading = true
+            defer { loading = false }
             guard photo.image.range(of: #"^[a-f0-9]{64}\.(png|jpg)$"#, options: .regularExpression) != nil,
                   let url = URL(string: backendURL + (photo.kind == "generated" ? "/special-images/" : "/story-images/") + photo.image) else { return }
             var request = URLRequest(url: url)
@@ -371,6 +381,30 @@ struct ConnectionView: View {
         }
     }
 }
+struct SavedChoiceCard: View {
+    @EnvironmentObject var store: PlateStore
+    let vote: Vote
+    let menu: HallMenu
+    @State private var loading = false
+    @State private var failed = false
+    @State private var attempt = 0
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HallCard(menu: menu, probability: nil, locked: true, chosen: false,
+                     action: {}, savedDate: vote.date, allowVoting: false)
+            if loading { ProgressView("Finding specialty image…").font(.caption) }
+            if failed {
+                Button("Retry specialty image") { attempt += 1 }.font(.caption)
+            }
+        }.task(id: store.state.backendURL + vote.id + String(attempt)) {
+            guard menu.featuredSpecialty != nil, menu.storyPhotos?.isEmpty != false, vote.mode == "live" else { return }
+            loading = true; failed = false
+            do { try await store.loadSavedPhoto(voteID: vote.id) }
+            catch { if !Task.isCancelled { failed = true } }
+            loading = false
+        }
+    }
+}
 struct HistoryView: View {
     @EnvironmentObject var store: PlateStore
     @State private var exportURL: URL?
@@ -383,8 +417,7 @@ struct HistoryView: View {
                     }
                     ForEach(store.state.votes.sorted { $0.date > $1.date }) { vote in
                         if let chosen = vote.menus.first(where: { $0.id == vote.hall }) {
-                            HallCard(menu: chosen, probability: nil, locked: true, chosen: false,
-                                     action: {}, savedDate: vote.date, allowVoting: false)
+                            SavedChoiceCard(vote: vote, menu: chosen)
                         } else {
                             VStack(alignment: .leading, spacing: 8) {
                                 Text(hallName(vote.hall)).font(.headline)

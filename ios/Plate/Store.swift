@@ -75,6 +75,21 @@ enum AccessToken {
             try commit(next); recommendation = nil; mealAvailability = nil; generation = UUID(); return true
         } catch { self.error = error.localizedDescription; return false }
     }
+    func loadSavedPhoto(voteID: String) async throws {
+        guard let vote = state.votes.first(where: { $0.id == voteID }), vote.mode == "live",
+              let menu = vote.menus.first(where: { $0.id == vote.hall }),
+              menu.featuredSpecialty != nil, menu.storyPhotos?.isEmpty != false else { return }
+        struct Request: Encodable { let menu: HallMenu }
+        struct Response: Decodable { let photos: [StoryPhoto] }
+        let response: Response = try await post("/menu-photo", body: JSONEncoder().encode(Request(menu: menu)))
+        guard !Task.isCancelled, !response.photos.isEmpty else { return }
+        var next = state
+        guard let voteIndex = next.votes.firstIndex(where: { $0.id == voteID }),
+              next.votes[voteIndex].hall == vote.hall,
+              let menuIndex = next.votes[voteIndex].menus.firstIndex(where: { $0 == menu }) else { return }
+        next.votes[voteIndex].menus[menuIndex].storyPhotos = response.photos
+        try commit(next)
+    }
     private func post<T: Decodable>(_ route: String, body: Data) async throws -> T {
         guard let url = URL(string: state.backendURL + route) else { throw PlateError.invalidResponse }
         var request = URLRequest(url: url); request.httpMethod = "POST"; request.httpBody = body

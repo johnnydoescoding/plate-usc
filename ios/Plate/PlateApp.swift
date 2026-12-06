@@ -103,7 +103,7 @@ struct TodayView: View {
             .sheet(isPresented: $showConnection) { ConnectionView() }
             .alert("Save your daily choice?", isPresented: Binding(get: { selectedHall != nil }, set: { if !$0 { selectedHall = nil } })) {
                 Button("Cancel", role: .cancel) { selectedHall = nil }
-                Button("Save choice") { if let menu = selectedHall { store.vote(menu.id) }; selectedHall = nil }
+                Button("Save choice") { if let menu = selectedHall { store.vote(menu.id, predictionSeen: reveal) }; selectedHall = nil }
             } message: { Text("\(selectedHall?.name ?? "This hall") for \(store.meal). You cannot change or repeat this vote today.") }
         }
     }

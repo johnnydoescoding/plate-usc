@@ -26,7 +26,7 @@ For credential-free UI testing, run `PLATE_MODE=demo python3 backend/server.py`.
 
 Debug builds permit HTTP for local development. Release builds require secure connections except for Apple's local-network exception. Remote hosting needs HTTPS, proper authentication/rate limiting, and a production server; this local development server is not a public deployment.
 
-Apple setup reference: https://developer.apple.com/documentation/xcode/running-your-app-in-simulator-or-on-a-device
+Apple setup reference: https://developer.apple.com/documentation/xcode/running-your-app-on-simulated-or-physical-devices
 
 ## Switch to Jev later
 
@@ -35,6 +35,7 @@ In `.env`, set `DECISION_PROVIDER=jev` and `TYPESAFE_API_KEY=...`, then restart 
 ## Behavior and data
 
 - Three hall cards include full menus, missing-data states, and option probabilities (not the provider's separate confidence statistic).
+- New votes save the current profile and whether predictions were revealed, supporting later held-out evaluation.
 - Predictions initially stay hidden so you can record a choice without being influenced by them. Tap **Reveal predictions** if you want a recommendation first. Voting also reveals predictions.
 - Votes are final for the Los Angeles calendar date, across meals and app restarts. The confirmation dialog makes this explicit. This is local single-device storage, not a tamper-proof multi-user service.
 - Meal changes clear prior results; date/meal validation and request-generation checks reject stale responses.
@@ -57,7 +58,7 @@ python3 tests/run_baseline.py
 
 The first command runs deterministic backend tests and a compiled Swift test for persistence, vote locking, date boundaries, and response validation. The last command makes real provider calls on **synthetic menus**, writes eight baseline cases and sanitized synthetic traces into `docs/evidence/baseline/`, and requires valid credentials. These tests do not prove real preference accuracy or replace hands-on UI testing.
 
-The initial functional version is tagged `baseline-v0.1`. See `docs/VALIDATION.md` for actual results and remaining checks. There are no fabricated user-study results or completed before/after experiments. Those require collecting choices and running the planned experiments.
+The initial functional version is tagged `baseline-v0.1`. See `docs/VALIDATION.md` for actual results and remaining checks. Two genuine workflow experiments and their before/after results are included. Real preference-quality experiments remain pending collection of blind choices; no user-study results are invented.
 
 ## Files
 

@@ -14,6 +14,7 @@ import Foundation
         let restored = try repo.load()
         precondition(restored.votes.count == 1 && restored.profile.likes == ["chicken"])
         precondition(restored.votes[0].menus == [menu])
+        precondition(restored.votes[0].profile?.likes == ["chicken"] && restored.votes[0].predictionSeen == false)
         do { _ = try repo.voting(restored, snapshot: result, hall: "evk", today: date); fatalError("Duplicate vote accepted") } catch PlateError.duplicateVote {}
         result.meal = "dinner"; result.menus[0].meal = "dinner"
         do { _ = try repo.voting(restored, snapshot: result, hall: "evk", today: date); fatalError("Meal switch unlocked vote") } catch PlateError.duplicateVote {}

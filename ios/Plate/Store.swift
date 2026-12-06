@@ -125,9 +125,9 @@ enum AccessToken {
         var next = state; next.onboarded = true
         do { try commit(next) } catch { self.error = error.localizedDescription }
     }
-    func vote(_ hall: String) {
+    func vote(_ hall: String, predictionSeen: Bool = false) {
         guard let snapshot = recommendation, snapshot.meal == meal, !busy else { return }
-        do { state = try repository.voting(state, snapshot: snapshot, hall: hall, today: CampusClock.day()) }
+        do { state = try repository.voting(state, snapshot: snapshot, hall: hall, today: CampusClock.day(), predictionSeen: predictionSeen) }
         catch { self.error = error.localizedDescription }
     }
     func export() -> URL? {

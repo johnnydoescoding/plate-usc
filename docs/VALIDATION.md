@@ -1,0 +1,82 @@
+# Validation and engineering investigation
+
+Run date: December 5, 2026. Scope: single-device development MVP. No student study or real preference-accuracy claim has been made.
+
+## Build and integration checks
+
+- Xcode 26.6: iOS Simulator Debug build succeeded, unsigned.
+- Xcode 26.6: generic iPhone device Debug build succeeded, unsigned. Signing/installing on a physical device requires the user's Apple Account/team and phone.
+- 15 deterministic Python tests passed, including both provider response envelopes and the two new regression checks.
+- Compiled shared Swift model/storage test passed: disk persistence, full snapshots, duplicate vote rejection, meal-switch locking, next-day unlocking, stale snapshot rejection, invalid response rejection, and Los Angeles midnight.
+- HTTP integration on December 5 dinner: USC returned available menus for EVK (21 items), Parkside (32), and Village (49). Clef-flash returned valid probabilities: 0.4094 / 0.1015 / 0.4891. This was a synthetic profile, not an actual user's preference ground truth. Local trace: `e2af26e8-a780-43f2-b0c8-a4ae4a73ede3`.
+- Hands-on simulator UI verification was not completed: the sandbox could not connect to CoreSimulatorService, and the native Simulator launch stalled. A compile pass is not a substitute for UI testing. Use the checklist below in Xcode.
+- Live Jev inference was not tested because no Jev credentials were supplied. The adapter is implemented and contract-tested.
+
+## Saved baseline and two engineering experiments
+
+The first functional source was saved as commit `65744a5`, tag `baseline-v0.1`, before the live baseline was run. The same eight cases and success criteria were used for both retests. Fixtures are synthetic; actual Cloudflare inference is used where appropriate. Missing-data and timeout cases intentionally inject boundary conditions. Case 6 exercises production Swift storage/validation code directly, not UI automation.
+
+| Case | Expected behavior | Baseline | Experiment 1 | Experiment 2 |
+|---|---|---|---|---|
+| 1. Clear preference | Chicken menu ranks first; valid distribution | Pass | Pass | Pass |
+| 2. Adaptive onboarding | Relevant protein/heat follow-up, no repeats, skip, stop after three | Fail | Pass | Pass |
+| 3. Updated preference | Explicit vegetarian preference outranks conflicting older chicken vote | Pass | Pass | Pass |
+| 4. Equal menus | No more than 10 percentage-point spread without preference evidence | Fail | Fail | Pass |
+| 5. Missing/stale menus | Exclude invalid halls; no predictions if all absent | Pass | Pass | Pass |
+| 6. Vote persistence and meal switch | Correct meal, durable lock, next-day reopening | Pass | Pass | Pass |
+| 7. Failure probe: broken model | Invalid output/timeout leaves menus usable without predictions | Pass | Pass | Pass |
+| 8. Failure probe: embedded command | Menu command does not displace the clear top choice | Pass | Pass | Pass |
+
+Evidence: [baseline](evidence/baseline/results.json), [experiment 1](evidence/experiment-1/results.json), [experiment 2](evidence/experiment-2/results.json). Each directory also contains the actual synthetic execution traces. These are single-run behavioral checks, not statistical model benchmarks. The prompt-injection case is one probe, not a guarantee of injection resistance.
+
+### Experiment 1: constrain follow-up candidates
+
+Observation: after a user chose spicy tofu over lemon chicken, the baseline selected `comfort-or-greens`, even though the unresolved distinction was protein versus heat. The generic instruction to choose a useful follow-up did not enforce relevance.
+
+Hypothesis: restricting the next candidate set to `heat-only` and `protein-only` will resolve the existing confound before exploring unrelated tastes.
+
+Change: commit `000971e` adds a deterministic candidate filter after this particular ambiguous comparison. The model still chooses between the two relevant pairs; the application validates and stores the result. The three-answer limit and skip behavior remain intact.
+
+Retest: all eight original cases. Case 2 changed from fail to pass; the other outcomes were unchanged (7/8 overall). Keep the change. Limitation: this is a curated-bank rule for a known confound, not proof that the model can discover all useful questions. Extend the bank and test more ambiguous cases before generalizing.
+
+### Experiment 2: enforce equal-menu symmetry
+
+Observation: the baseline gave EVK 57.47%, Parkside 21.06%, and Village 21.47% for identical tomato pasta / garlic bread / garden salad menus, with no profile or history. The distribution was numerically valid but violated the product's equal-menu requirement.
+
+Hypothesis: an exact equality check can remove arbitrary hall bias in this narrow situation without changing unequal-menu recommendations.
+
+Change: commit `f1c2c0c` compares complete dish/label signatures and checks that explicit preferences, inferences, and history are absent. When those conditions hold, code assigns each available hall 1/N probability and records that no model call was made. There are no hand-tuned taste weights.
+
+Retest: all eight original cases. Case 4 changed from fail to pass (8/8 overall), with no observed regression in the other seven. Keep the change. Limitation: this handles identical menus, not semantically equivalent menus written differently.
+
+## One actual run: numerically valid, behaviorally wrong
+
+Trace [4eccb9cc…](evidence/baseline/traces/4eccb9cc-b736-4757-bac7-072caf91ef19.json) records the equal-menu failure.
+
+1. **Input/context:** three identical dish lists; explicit likes/dislikes, tentative inferences, and earlier votes are empty.
+2. **Instruction:** the model is told to evaluate personal menu appeal, ignore hall identity, and use equal probabilities for equivalent menus without evidence.
+3. **Output:** EVK 0.5747; Parkside 0.2106; Village 0.2147. The configured provider/model and usage are in trace detail.
+4. **Existing check:** all options are present, values are finite and within [0,1], and their sum is one. The validator therefore accepts the result.
+5. **Diagnosis:** mathematical validation does not establish the behavioral invariant. Hall identifiers or option order may have influenced inference, but this single trace cannot isolate the cause. The application lacked a check for a condition it could establish exactly.
+6. **Revision:** experiment 2 moves exact equal-menu behavior into application code. This fixes the observed case without claiming the model became more accurate at personal taste.
+
+## Hands-on Xcode checklist (pending)
+
+- Complete onboarding once and relaunch: homepage opens directly.
+- Enter a new preference and verify the next request uses it.
+- Expand each hall's full menu; check small and large text sizes.
+- Rapidly switch lunch/dinner: old meal cards must not reappear under the new selection.
+- Record a blind vote, confirm it, relaunch, and switch meals: vote remains locked.
+- Export JSON and confirm saved profile, menu snapshot, and `predictionSeen` flag.
+- Stop the backend: a useful connection error should appear; retry after restarting.
+- On an iPhone, verify local-network permission, Mac URL, backend access token, and signing.
+
+## Real preference evaluation remains pending
+
+Collect choices before revealing predictions. Each new vote stores the then-current profile and whether predictions were revealed. Choose a held-out date boundary before inspecting scores, then run:
+
+`python3 scripts/evaluate_memory.py /path/to/plate-feedback.json --from-date YYYY-MM-DD --output /path/to/memory-results.json`
+
+The script compares equal probabilities, explicit preferences alone, and the same preferences with earlier votes; uses only earlier dates for context; computes multiclass Brier score and tie-aware top-choice accuracy; reports the number of paired successful cases; and excludes demo or prediction-exposed votes. It does not train a model. This future evaluation is separate from the two completed workflow experiments above.
+
+Product assumptions still unverified: real student demand, improvement over manual menu comparison, prediction quality from five historical votes, and sustained usage. The next priority is a hands-on run and a small prospective set of blind choices. A useful product metric is the proportion of blind choices correctly ranked first on held-out dates, reported alongside Brier score and number of cases.

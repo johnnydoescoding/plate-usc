@@ -69,4 +69,24 @@ class BackendTests(unittest.TestCase):
         votes=[{'date':f'2026-11-{i:02}','hall':'evk','menus':demo_menus('2026-11-01','lunch')} for i in range(1,30)]
         self.assertEqual(len(profile_context({},votes,'2026-12-05')['earlierVotes']),5)
 
+    def test_identical_menus_skip_model(self):
+        menus=demo_menus('2026-12-05','lunch')
+        for m in menus: m['stations']=copy.deepcopy(menus[0]['stations'])
+        self.engine.mode='live'; self.engine.menus=lambda *args:menus
+        with patch.object(self.engine,'choice',side_effect=AssertionError('Unnecessary model call')):
+            r=self.engine.recommend(dict(self.request,profile={}))
+        self.assertEqual(set(r['probabilities'].values()),{1/3})
+
+    def test_confounded_followup_candidates(self):
+        self.engine.mode='live'
+        choices=[]
+        def choose(state,instructions,options):
+            choices.append(list(options))
+            key='uncertain' if 'uncertain' in options else 'heat-only'
+            return {'choice':key,'probabilities':{k:int(k==key) for k in options}},{}
+        self.engine.choice=choose
+        result=self.engine.onboarding({'answers':[{'pairID':'protein-or-heat','choice':'right'}]})
+        self.assertEqual(set(choices[-1]),{'heat-only','protein-only'})
+        self.assertEqual(result['pair']['id'],'heat-only')
+
 if __name__=='__main__': unittest.main()

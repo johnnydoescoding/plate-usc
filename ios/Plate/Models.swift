@@ -37,6 +37,8 @@ struct OnboardingResult: Codable {
 struct Vote: Codable, Identifiable {
     var id: String; var date: String; var meal: String; var hall: String; var menus: [HallMenu]
     var probabilities: [String: Double]; var traceID: String; var mode: String
+    var profile: Profile? = nil
+    var predictionSeen: Bool? = nil
 }
 struct LocalState: Codable {
     var profile = Profile()
@@ -78,13 +80,13 @@ struct LocalRepository {
         let encoder = JSONEncoder(); encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         try encoder.encode(state).write(to: url, options: .atomic)
     }
-    func voting(_ state: LocalState, snapshot: Recommendation, hall: String, today: String) throws -> LocalState {
+    func voting(_ state: LocalState, snapshot: Recommendation, hall: String, today: String, predictionSeen: Bool = false) throws -> LocalState {
         guard !state.votes.contains(where: { $0.date == today }) else { throw PlateError.duplicateVote }
         guard snapshot.date == today, snapshot.menus.contains(where: { $0.id == hall && $0.available }) else { throw PlateError.staleVote }
         var next = state
         next.votes.append(Vote(id: UUID().uuidString, date: today, meal: snapshot.meal, hall: hall,
                                menus: snapshot.menus, probabilities: snapshot.probabilities,
-                               traceID: snapshot.traceID, mode: snapshot.mode))
+                               traceID: snapshot.traceID, mode: snapshot.mode, profile: state.profile, predictionSeen: predictionSeen))
         try save(next)
         return next
     }

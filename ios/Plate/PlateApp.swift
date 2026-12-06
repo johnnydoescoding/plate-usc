@@ -224,8 +224,10 @@ struct StoryPhotoView: View {
                 Image(uiImage: image).resizable().scaledToFill().frame(width: 116, height: 92)
                     .clipShape(RoundedRectangle(cornerRadius: 12))
                     .accessibilityLabel("\(photo.label) of \(photo.specialty)")
-                Text(photo.kind == "generated" ? "AI-generated illustration" : "Previous serving\(photo.servedDate.map { " · " + $0 } ?? " · date unknown")")
-                    .font(.system(size: 10)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                if photo.kind != "generated" {
+                    Text("Previous serving\(photo.servedDate.map { " · " + $0 } ?? " · date unknown")")
+                        .font(.system(size: 10)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                }
             }
             else if loading {
                 ProgressView().frame(width: 116, height: 92).accessibilityLabel("Loading specialty image")
@@ -265,7 +267,7 @@ struct DiningLogo: View {
                 Text(hallName(hall)).font(.caption.bold()).foregroundStyle(.black)
             }
         }
-        .frame(width: compact ? 68 : 108, height: compact ? 28 : 60)
+        .frame(width: compact ? 88 : 108, height: compact ? 36 : 60)
         .padding(4)
         .background(.white, in: RoundedRectangle(cornerRadius: 8))
         .fixedSize()

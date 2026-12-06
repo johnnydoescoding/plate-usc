@@ -108,3 +108,24 @@ The first question asks spice tolerance; each question has at most three options
 Menu archives are stored in Git-ignored `data/menu-history/`; selection context is cached for six hours. If AI selection fails, the app uses a curated fallback and labels it. Clear tap answers are saved directly rather than being reinterpreted by a model. The new endpoint is `/taste-onboarding`; the older pair-comparison endpoint remains for reproducing the historical baseline evidence.
 
 To see this update: restart the Python backend, rebuild with ⌘R, and choose Preferences → Retake the three questions if already onboarded. Existing votes and profiles remain intact. Optional free-text editing still exists in Preferences; it is never required during onboarding.
+
+### Estimated restaurant value
+Cards display one whole-dollar USD estimate for one typical entrée and sides at a
+casual restaurant near USC, before tax/tip, excluding drinks, dessert and refills.
+This is separate from personal preference probability and is not the dining hall's
+price or a food-quality rating. Live mode uses the configured decision model to
+select a dollar option ($5–$45), or abstain. Missing/failed estimates are omitted;
+menus and preferences still work. Demo mode explicitly labels a sample $15 value.
+
+`backend/value.py` contains a manually checked December 6, 2026 reference snapshot:
+Sweetgreen USC Village tofu bowl $13.95, chicken plate $15.45, salmon plate $16.75,
+steak plate $17.45; Rock & Reilly's USC Village hamburger alone $10.95. Sources:
+https://www.sweetgreen.com/locations/usc-village/ and
+https://rockandreillysusc.com/order/rock-and-reillys-usc-village-3201-s-hoover-st-1810/item-topochico-mineral-water_f8887f87-ce37-482e-a9d3-82d74a585ceb
+These anchors are not exhaustive price comparisons or a live restaurant feed.
+Review them periodically and bump the estimator version when changing methodology.
+Model estimates outside these examples involve extrapolation and are not validated
+against real purchased plates. Menu contents, meal, reference snapshot and provider
+identify a 24-hour in-memory cache, shared across users. Changed food invalidates it.
+No personal profile or choice history is sent for value estimation. A cold refresh
+adds up to three concurrent model requests; subsequent identical menus reuse values.

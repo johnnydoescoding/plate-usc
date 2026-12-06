@@ -13,10 +13,15 @@ struct StoryPhoto: Codable, Hashable, Identifiable {
     var servedDate: String?; var sourceURL: String?
     var id: String { storyID }
 }
+struct RestaurantValue: Codable, Hashable {
+    var amount: Int; var currency: String; var basis: String; var source: String
+    var valid: Bool { currency == "USD" && (5...45).contains(amount) }
+}
 struct HallMenu: Codable, Identifiable, Hashable {
     var id: String; var name: String; var date: String; var meal: String
     var status: String; var message: String; var stations: [Station]
     var storyPhotos: [StoryPhoto]? = nil
+    var restaurantValue: RestaurantValue? = nil
     var available: Bool { status == "available" && stations.contains { !$0.items.isEmpty } }
     var items: [MenuItem] { stations.flatMap(\.items) }
     var featuredSpecialty: String? {

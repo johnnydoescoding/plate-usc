@@ -10,3 +10,4 @@ DerivedData/
 xcuserdata/
 .build-device/
 data/
+.venv-ocr/

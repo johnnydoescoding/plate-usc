@@ -75,6 +75,30 @@ The initial functional version is tagged `baseline-v0.1`. See `docs/VALIDATION.m
 
 Architecture: SwiftUI → local profile/history → Python backend → USC menus + Cloudflare/Jev → validated probabilities → daily vote → local memory for later dates.
 
+## Story photos (optional, local OCR)
+
+This workflow imports PNG/JPEG stories supplied by an operator. It does not log into Instagram or automatically fetch stories. No additional paid AI key is required. PaddleOCR runs locally; the first run downloads model weights. OCR dependencies are isolated from the normal backend:
+
+```sh
+python3 -m venv .venv-ocr
+.venv-ocr/bin/python -m pip install -r requirements-ocr.txt
+.venv-ocr/bin/python scripts/story_photos.py import /absolute/path/story.png --hall evk
+```
+
+The importer searches the local USC menu archive by default. Add `--menu-date YYYY-MM-DD` to fetch and compare a specific official menu date, and `--source-url URL` to retain attribution. Only set `--served-date YYYY-MM-DD` when the original serving date is known; text such as “today 8/17” does not establish the year. Missing dates remain unknown. Duplicate image bytes return the existing record without rerunning OCR.
+
+Every import is **pending**, even when a title matches exactly. Inspect the extracted text, photo, hall, and menu candidates before approving a match. Ranking scores measure title-word overlap, not calibrated confidence. Multiple hall names, unrelated images, or no matching archived menu need operator review. To compare another date or approve a verified candidate:
+
+```sh
+python3 scripts/story_photos.py review STORY_ID
+python3 scripts/story_photos.py match STORY_ID --menu-date YYYY-MM-DD --hall evk
+python3 scripts/story_photos.py approve STORY_ID --candidate 0
+```
+
+Records and original images live in Git-ignored `data/story-library`; OCR weights live in `data/ocr-cache`. Approval is a local operator action. The normal Python backend can serve approved images without the OCR dependencies. Pending images are never served to the app. Existing backend access-token protection applies to image downloads too.
+
+The app displays a reviewed photo only when the hall, normalized specialty, and full associated station dish set match. A repeated bar name alone is insufficient. Photos are labeled **Previous serving**, with the original serving date if known; matching a menu date never silently supplies the photo's date. If menu wording or sides change, the conservative matcher may omit a valid photo until reviewed against that menu. This first version reads image text; it does not recognize unlabeled food by appearance.
+
 API references: https://developers.cloudflare.com/workers-ai/models/clef-flash/ and https://docs.typesafe.ai/primitives/choice
 
 ## Tap-only onboarding update

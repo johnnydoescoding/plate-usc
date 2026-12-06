@@ -138,6 +138,7 @@ struct Notice: View {
     var body: some View { Label(text, systemImage: icon).font(.footnote).padding(14).frame(maxWidth: .infinity, alignment: .leading).background(Color.cardinal.opacity(0.07), in: RoundedRectangle(cornerRadius: 14)) }
 }
 struct HallCard: View {
+    @EnvironmentObject var store: PlateStore
     let menu: HallMenu; let probability: Double?; let locked: Bool; let chosen: Bool; let action: () -> Void
     @State private var menuExpanded = false
     var body: some View {
@@ -155,6 +156,9 @@ struct HallCard: View {
                     Text("Today's specialty").font(.caption).foregroundStyle(.secondary)
                     Text(menu.featuredSpecialty ?? "No specials")
                         .font(.headline).fixedSize(horizontal: false, vertical: true)
+                }
+                if let photo = menu.storyPhotos?.first {
+                    StoryPhotoView(photo: photo, backendURL: store.state.backendURL)
                 }
                 if let probability {
                     HStack(alignment: .firstTextBaseline) {
@@ -190,6 +194,34 @@ struct HallCard: View {
             .onTapGesture {
                 if menuExpanded { withAnimation { menuExpanded = false } }
             }
+    }
+}
+struct StoryPhotoView: View {
+    let photo: StoryPhoto
+    let backendURL: String
+    @State private var image: UIImage?
+    var body: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            if let image {
+                Image(uiImage: image).resizable().scaledToFit().frame(maxWidth: .infinity, maxHeight: 240)
+                    .clipShape(RoundedRectangle(cornerRadius: 12))
+                    .accessibilityLabel("Previous serving of \(photo.specialty)")
+                Text("Previous serving\(photo.servedDate.map { " · " + $0 } ?? " · date unknown")")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+        }.task(id: backendURL + photo.image) {
+            image = nil
+            guard photo.image.range(of: #"^[a-f0-9]{64}\.(png|jpg)$"#, options: .regularExpression) != nil,
+                  let url = URL(string: backendURL + "/story-images/" + photo.image) else { return }
+            var request = URLRequest(url: url)
+            let token = AccessToken.read()
+            if !token.isEmpty { request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization") }
+            do {
+                let (data, response) = try await URLSession.shared.data(for: request)
+                guard !Task.isCancelled, (response as? HTTPURLResponse)?.statusCode == 200 else { return }
+                image = UIImage(data: data)
+            } catch { image = nil }
+        }
     }
 }
 struct DiningLogo: View {

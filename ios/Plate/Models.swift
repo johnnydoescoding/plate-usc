@@ -8,9 +8,15 @@ struct Profile: Codable {
 }
 struct MenuItem: Codable, Hashable { var name: String; var labels: [String] }
 struct Station: Codable, Hashable { var name: String; var items: [MenuItem] }
+struct StoryPhoto: Codable, Hashable, Identifiable {
+    var storyID: String; var image: String; var specialty: String; var label: String
+    var servedDate: String?; var sourceURL: String?
+    var id: String { storyID }
+}
 struct HallMenu: Codable, Identifiable, Hashable {
     var id: String; var name: String; var date: String; var meal: String
     var status: String; var message: String; var stations: [Station]
+    var storyPhotos: [StoryPhoto]? = nil
     var available: Bool { status == "available" && stations.contains { !$0.items.isEmpty } }
     var items: [MenuItem] { stations.flatMap(\.items) }
     var featuredSpecialty: String? {

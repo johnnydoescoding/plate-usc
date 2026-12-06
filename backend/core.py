@@ -263,6 +263,9 @@ class Engine:
             raise ValueError("Unknown meal")
         context = profile_context(request.get("profile", {}), request.get("history", []), date)
         menus = self.menus(date, meal)
+        from stories import photos_for_menu
+        for menu in menus:
+            menu['storyPhotos'] = photos_for_menu(menu)
         available = [m for m in menus if m["status"] == "available"]
         result = {"date": date, "meal": meal, "mode": self.mode, "menus": menus, "partial": len(available) < 3,
                   "probabilities": {}, "predictionStatus": "unavailable", "message": "No valid menus are available."}

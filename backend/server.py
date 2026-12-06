@@ -4,6 +4,7 @@ import json
 import os
 import argparse
 import hmac
+import re
 from config import load_env
 from core import Engine
 from taste import onboarding as taste_onboarding
@@ -25,6 +26,25 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/health":
             return self.reply(200, {"status": "ok", "mode": engine.mode, "provider": engine.provider.name,
                                     "modelConfigured": engine.provider.configured})
+        if self.path.startswith('/story-images/'):
+            token = os.environ.get('PLATE_ACCESS_TOKEN', '')
+            if token and not hmac.compare_digest(self.headers.get('Authorization', ''), 'Bearer ' + token):
+                return self.reply(401, {'error': 'Access token required'})
+            name = self.path[len('/story-images/'):]
+            if not re.fullmatch(r'[a-f0-9]{64}\.(png|jpg)', name): return self.reply(404, {'error': 'Not found'})
+            from stories import LIBRARY, read_record
+            try:
+                record = read_record(name.split('.')[0])
+                if record.get('status') != 'approved' or record.get('image') != name:
+                    return self.reply(404, {'error': 'Not found'})
+                body = (LIBRARY / 'images' / name).read_bytes()
+            except (OSError, ValueError): return self.reply(404, {'error': 'Not found'})
+            self.send_response(200)
+            self.send_header('Content-Type', 'image/png' if name.endswith('.png') else 'image/jpeg')
+            self.send_header('Content-Length', str(len(body)))
+            self.send_header('Cache-Control', 'private, max-age=300')
+            self.end_headers(); self.wfile.write(body)
+            return
         self.reply(404, {"error": "Not found"})
 
     def do_POST(self):

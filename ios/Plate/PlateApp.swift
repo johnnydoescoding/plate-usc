@@ -14,6 +14,7 @@ import SwiftUI
 }
 extension Color {
     static let cardinal = Color(red: 0.57, green: 0.12, blue: 0.18)
+    static let selectedHall = Color(red: 0.1, green: 0.42, blue: 0.23)
     static let paper = Color(red: 0.98, green: 0.96, blue: 0.92)
 }
 struct RootView: View {
@@ -164,12 +165,15 @@ struct HallCard: View {
                     }.frame(maxWidth: .infinity, alignment: .leading)
                 }.font(.footnote)
                 if menu.date == CampusClock.day() {
-                    Button(action: action) { Label(chosen ? "Your saved choice" : "I prefer this one", systemImage: chosen ? "checkmark" : "heart").frame(maxWidth: .infinity).padding(.vertical, 4) }
-                        .buttonStyle(.borderedProminent).disabled(locked)
+                    Button(action: action) { Label(chosen ? "Selected" : "I prefer this one", systemImage: chosen ? "checkmark" : "heart").frame(maxWidth: .infinity).padding(.vertical, 4) }
+                        .buttonStyle(.borderedProminent)
+                        .tint(chosen ? Color.selectedHall : Color.cardinal)
+                        .accessibilityAddTraits(chosen ? .isSelected : [])
+                        .disabled(locked)
                 }
             } else { Text(menu.message).font(.subheadline).foregroundStyle(.secondary) }
         }.padding(20).background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 22))
-            .overlay(RoundedRectangle(cornerRadius: 22).stroke(chosen ? Color.cardinal : Color.primary.opacity(0.06), lineWidth: 1))
+            .overlay(RoundedRectangle(cornerRadius: 22).stroke(chosen ? Color.selectedHall : Color.primary.opacity(0.06), lineWidth: 1))
             .contentShape(RoundedRectangle(cornerRadius: 22))
             .onTapGesture {
                 if menuExpanded { withAnimation { menuExpanded = false } }

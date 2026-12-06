@@ -1,6 +1,6 @@
 # Plate · USC dining, personalized
 
-A SwiftUI iOS capstone that compares **one selected meal** across EVK, Parkside, and USC Village. It saves preferences and one immutable daily vote locally, asks up to three adaptive menu comparisons, and uses Clef-flash (or Jev) through a Python backend. Independent student project; not affiliated with USC.
+A SwiftUI iOS capstone that compares **one selected meal** across EVK, Parkside, and USC Village. It saves preferences and one immutable daily vote locally, asks up to three simple, tap-only taste questions, and uses Clef-flash (or Jev) through a Python backend. Independent student project; not affiliated with USC.
 
 ## Run in Xcode (simulator)
 
@@ -10,7 +10,7 @@ Requirements: macOS, Xcode 15+ with an iOS 17+ simulator runtime, Python 3.9+. N
 2. In the repository root, copy `.env.example` to `.env` and set your Cloudflare account ID and Workers AI token. The local checkout used during development is already configured. `.env` is ignored by Git.
 3. Run `python3 backend/server.py` from the repository root. Leave Terminal running.
 4. Open **`ios/Plate.xcodeproj`**, select the **Plate** scheme and an iPhone simulator, then press **⌘R**.
-5. The app defaults to `http://127.0.0.1:8765`. Enter likes/dislikes, answer or skip comparisons, and choose a meal.
+5. The app defaults to `http://127.0.0.1:8765`. Answer up to three tap-only questions (or skip), then choose a meal. No typing is required during onboarding.
 
 For credential-free UI testing, run `PLATE_MODE=demo python3 backend/server.py`. Demo mode uses labeled sample menus and a deterministic test scorer, not live AI. Restart the server to change modes. Demo votes count toward the same local daily vote lock; use a fresh simulator installation if you need a separate clean demo profile.
 
@@ -39,7 +39,7 @@ In `.env`, set `DECISION_PROVIDER=jev` and `TYPESAFE_API_KEY=...`, then restart 
 - Predictions initially stay hidden so you can record a choice without being influenced by them. Tap **Reveal predictions** if you want a recommendation first. Voting also reveals predictions.
 - Votes are final for the Los Angeles calendar date, across meals and app restarts. The confirmation dialog makes this explicit. This is local single-device storage, not a tamper-proof multi-user service.
 - Meal changes clear prior results; date/meal validation and request-generation checks reject stale responses.
-- Explicit preferences take priority over tentative onboarding inferences and earlier votes. Inferences are removable in Preferences.
+- Tap answers are stored as explicit preferences, alongside optional manual preferences. These take priority over older feedback. Preferences shows your answers and lets you retake the three questions without clearing votes. Legacy inferences remain removable.
 - The most recent five **earlier** votes supply memory; same-day and future votes are excluded. Each historical/current menu is limited to 25 dish names in model context to bound costs. Full menus remain visible and saved locally. This truncation is a known quality tradeoff.
 - Missing model output never becomes an invented fallback prediction. Valid menus remain usable for voting.
 - Preferences and votes are in Application Support/Plate/state.json. A corrupt file is preserved and blocks further writes. To recover, stop the app and restore a valid backup of that file; deleting the app removes local data. JSON export is available in Your choices.
@@ -70,3 +70,11 @@ The initial functional version is tagged `baseline-v0.1`. See `docs/VALIDATION.m
 Architecture: SwiftUI → local profile/history → Python backend → USC menus + Cloudflare/Jev → validated probabilities → daily vote → local memory for later dates.
 
 API references: https://developers.cloudflare.com/workers-ai/models/clef-flash/ and https://docs.typesafe.ai/primitives/choice
+
+## Tap-only onboarding update
+
+The first question asks spice tolerance; each question has at most three options and the flow ends after at most three answers. Later questions are chosen by the AI from a curated, plain-language bank (cuisine, protein, pasta sauce, seafood, meal style). The AI receives dated dish history from the preceding seven days across all three halls and all meal periods, plus the student's answers. These are actual fetched menus, not invented examples. Up to 45 unique dish names per hall/day are included to bound context. Partial history remains partial; unavailable history is not fabricated.
+
+Menu archives are stored in Git-ignored `data/menu-history/`; selection context is cached for six hours. If AI selection fails, the app uses a curated fallback and labels it. Clear tap answers are saved directly rather than being reinterpreted by a model. The new endpoint is `/taste-onboarding`; the older pair-comparison endpoint remains for reproducing the historical baseline evidence.
+
+To see this update: restart the Python backend, rebuild with ⌘R, and choose Preferences → Retake the three questions if already onboarded. Existing votes and profiles remain intact. Optional free-text editing still exists in Preferences; it is never required during onboarding.

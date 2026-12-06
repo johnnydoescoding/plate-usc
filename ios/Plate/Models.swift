@@ -4,6 +4,7 @@ struct Profile: Codable {
     var likes: [String] = []
     var dislikes: [String] = []
     var inferences: [String: String] = [:]
+    var tastePreferences: [String: String]? = nil
 }
 struct MenuItem: Codable, Hashable { var name: String; var labels: [String] }
 struct Station: Codable, Hashable { var name: String; var items: [MenuItem] }
@@ -34,6 +35,13 @@ struct ComparisonAnswer: Codable { var pairID: String; var choice: String }
 struct OnboardingResult: Codable {
     var pair: Pair?; var inferences: [String: String]; var done: Bool; var mode: String; var traceID: String
 }
+struct TasteOption: Codable, Identifiable { var id: String; var label: String }
+struct TasteQuestion: Codable, Identifiable { var id: String; var title: String; var options: [TasteOption] }
+struct TasteAnswer: Codable { var questionID: String; var choice: String }
+struct TasteResult: Codable {
+    var question: TasteQuestion?; var tastePreferences: [String: String]; var done: Bool
+    var mode: String; var selectionSource: String; var historyStatus: String; var traceID: String
+}
 struct Vote: Codable, Identifiable {
     var id: String; var date: String; var meal: String; var hall: String; var menus: [HallMenu]
     var probabilities: [String: Double]; var traceID: String; var mode: String
@@ -44,6 +52,7 @@ struct LocalState: Codable {
     var profile = Profile()
     var votes: [Vote] = []
     var answers: [ComparisonAnswer] = []
+    var tasteAnswers: [TasteAnswer]? = nil
     var onboarded = false
     var preferencesEntered = false
     var backendURL = "http://127.0.0.1:8765"
@@ -90,4 +99,16 @@ struct LocalRepository {
         try save(next)
         return next
     }
+}
+
+func tasteSummary(_ key: String, _ value: String) -> String {
+    let labels = [
+        "spice": ["mild":"Mild spice", "medium":"A little heat", "hot":"Lots of heat"],
+        "cuisine": ["asian":"Asian dishes", "mexican":"Mexican dishes", "either":"Asian or Mexican dishes"],
+        "protein": ["chicken":"Chicken", "plant":"Tofu or beans", "either":"Chicken, tofu, or beans"],
+        "sauce": ["tomato":"Tomato sauce", "creamy":"Creamy sauce", "either":"Tomato or creamy sauce"],
+        "seafood": ["yes":"Love seafood", "sometimes":"Seafood sometimes", "no":"Prefer no seafood"],
+        "style": ["comfort":"Comfort food", "fresh":"Bowls and salads", "either":"Comfort food or fresh bowls"]
+    ]
+    return labels[key]?[value] ?? value
 }

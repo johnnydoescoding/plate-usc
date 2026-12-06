@@ -80,3 +80,11 @@ Collect choices before revealing predictions. Each new vote stores the then-curr
 The script compares equal probabilities, explicit preferences alone, and the same preferences with earlier votes; uses only earlier dates for context; computes multiclass Brier score and tie-aware top-choice accuracy; reports the number of paired successful cases; and excludes demo or prediction-exposed votes. It does not train a model. This future evaluation is separate from the two completed workflow experiments above.
 
 Product assumptions still unverified: real student demand, improvement over manual menu comparison, prediction quality from five historical votes, and sustained usage. The next priority is a hands-on run and a small prospective set of blind choices. A useful product metric is the proportion of blind choices correctly ranked first on held-out dates, reported alongside Brier score and number of cases.
+
+## Tap-only onboarding revision
+
+The current app replaces the original comparison/typing onboarding UI with three simple tap questions. The saved baseline and experiment reports above describe the earlier flow and have not been rewritten to imply that they tested this new UI. The old API remains available for reproduction.
+
+New checks: seven targeted Python tests cover the option-count limit, first question without model access, three-answer stop, no repeats/invalid answers, menu-history and answer context reaching AI selection, explicitly labeled fallback, and taste answers reaching recommendation context. The existing 15 Python checks and shared Swift tests also pass. The simulator build compiles; hands-on verification remains with the user's Xcode Simulator.
+
+A live smoke test used actual prior-week USC menus and synthetic taps: spice → seafood → meal style, with three choices per question and completion after the third answer. See `evidence/tap-onboarding/smoke-test.json`. The meal-style question was subsequently clarified from “What sounds good today?” to “What kind of meal do you prefer?” so a saved preference is not framed as temporary. This is connectivity/workflow evidence, not a measure of recommendation accuracy.

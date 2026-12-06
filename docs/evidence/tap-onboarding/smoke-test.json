@@ -1,0 +1,115 @@
+{
+  "note": "Live AI, actual preceding seven days of USC menus, synthetic user answers. No accuracy claim.",
+  "answers": [
+    {
+      "questionID": "spice",
+      "choice": "mild"
+    },
+    {
+      "questionID": "seafood",
+      "choice": "yes"
+    },
+    {
+      "questionID": "style",
+      "choice": "comfort"
+    }
+  ],
+  "results": [
+    {
+      "question": {
+        "id": "spice",
+        "title": "How spicy do you like your food?",
+        "options": [
+          {
+            "id": "mild",
+            "label": "Keep it mild"
+          },
+          {
+            "id": "medium",
+            "label": "A little heat"
+          },
+          {
+            "id": "hot",
+            "label": "Bring the heat"
+          }
+        ]
+      },
+      "tastePreferences": {},
+      "done": false,
+      "mode": "live",
+      "selectionSource": "fixed",
+      "historyStatus": "not-needed",
+      "traceID": "cc5097a4-fcf6-451d-a447-2cd2a2eba71f"
+    },
+    {
+      "question": {
+        "id": "seafood",
+        "title": "How do you feel about seafood?",
+        "options": [
+          {
+            "id": "yes",
+            "label": "Love it"
+          },
+          {
+            "id": "sometimes",
+            "label": "Sometimes"
+          },
+          {
+            "id": "no",
+            "label": "Not for me"
+          }
+        ]
+      },
+      "tastePreferences": {
+        "spice": "mild"
+      },
+      "done": false,
+      "mode": "live",
+      "selectionSource": "ai",
+      "historyStatus": "available",
+      "traceID": "7581c0c1-7693-46bf-9c47-814c44d44245"
+    },
+    {
+      "question": {
+        "id": "style",
+        "title": "What sounds good today?",
+        "options": [
+          {
+            "id": "comfort",
+            "label": "Comfort food"
+          },
+          {
+            "id": "fresh",
+            "label": "A fresh bowl or salad"
+          },
+          {
+            "id": "either",
+            "label": "Either sounds good"
+          }
+        ]
+      },
+      "tastePreferences": {
+        "spice": "mild",
+        "seafood": "yes"
+      },
+      "done": false,
+      "mode": "live",
+      "selectionSource": "ai",
+      "historyStatus": "available",
+      "traceID": "600d5f85-d508-4289-8424-a7e743dd06aa"
+    },
+    {
+      "question": null,
+      "tastePreferences": {
+        "spice": "mild",
+        "seafood": "yes",
+        "style": "comfort"
+      },
+      "done": true,
+      "mode": "live",
+      "selectionSource": "fixed",
+      "historyStatus": "not-needed",
+      "traceID": "0781cecb-c12a-4726-aed6-08b5ea52e0d3"
+    }
+  ]
+}

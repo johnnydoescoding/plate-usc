@@ -156,46 +156,50 @@ struct HallCard: View {
 }
 struct OnboardingView: View {
     @EnvironmentObject var store: PlateStore
-    @State private var likes = ""
-    @State private var dislikes = ""
     @State private var connection = false
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
-                    Image(systemName: "fork.knife.circle.fill").font(.system(size: 58)).foregroundStyle(Color.cardinal)
-                    Text("A plate that\nfeels like you.").font(.system(size: 38, weight: .bold, design: .serif))
-                    Text("Find your next USC dining pick. Start with what you like; your choices help us learn the rest.").foregroundStyle(.secondary)
-                    if !store.state.preferencesEntered {
-                        preferenceFields(likes: $likes, dislikes: $dislikes)
-                        Button("Continue") {
-                            store.savePreferences(likes: likes, dislikes: dislikes)
-                            if store.state.preferencesEntered { Task { await store.loadPair() } }
-                        }.buttonStyle(.borderedProminent)
+                    Image(systemName: "fork.knife.circle.fill").font(.system(size: 48)).foregroundStyle(Color.cardinal)
+                    Text("Let's find your flavor.").font(.system(size: 34, weight: .bold, design: .serif))
+                    Text("Just three quick taps. No typing.").foregroundStyle(.secondary)
+                    Text("QUESTION \(min((store.state.tasteAnswers ?? []).count + 1, 3)) OF 3")
+                        .font(.caption.weight(.semibold)).tracking(2).foregroundStyle(Color.cardinal)
+                    if store.onboardingBusy {
+                        ProgressView((store.state.tasteAnswers ?? []).isEmpty ? "Getting started…" : "Finding your next question…")
+                            .frame(maxWidth: .infinity).padding(.vertical, 30)
+                    } else if let result = store.onboarding, let question = result.question {
+                        Text(question.title).font(.title2.bold()).fixedSize(horizontal: false, vertical: true)
+                        ForEach(question.options) { option in
+                            Button { Task { await store.answer(option.id) } } label: {
+                                HStack {
+                                    Text(option.label).font(.headline)
+                                    Spacer()
+                                    Image(systemName: "chevron.right").font(.subheadline)
+                                }.padding(22).frame(maxWidth: .infinity, alignment: .leading)
+                                    .background(.background, in: RoundedRectangle(cornerRadius: 18))
+                                    .overlay(RoundedRectangle(cornerRadius: 18).stroke(Color.cardinal.opacity(0.18)))
+                            }.buttonStyle(.plain)
+                        }
+                        if result.selectionSource == "ai" && result.historyStatus == "available" {
+                            Text("Picked for you using recent USC menus.").font(.caption).foregroundStyle(.secondary)
+                        } else if result.selectionSource == "fallback" {
+                            Text("A quick taste question while personalized selection is unavailable.").font(.caption).foregroundStyle(.secondary)
+                        }
+                        if result.mode == "demo" { Text("Demo · sample question flow").font(.caption).foregroundStyle(.secondary) }
                     } else {
-                        Text("TASTE CHECK · \(min(store.state.answers.count + 1, 3)) OF 3").font(.caption.weight(.semibold)).tracking(2).foregroundStyle(Color.cardinal)
-                        if store.onboardingBusy { ProgressView("Choosing a useful comparison…") }
-                        else if let result = store.onboarding, let pair = result.pair {
-                            Text("Which menu sounds better?").font(.title2.bold())
-                            if result.mode == "demo" { Notice(text: "Demo comparison · no model call", icon: "testtube.2") }
-                            option(pair.left, choice: "left")
-                            option(pair.right, choice: "right")
-                            Button("Can't decide — skip this comparison") { Task { await store.answer("skip") } }
-                        } else { Button("Load comparison") { Task { await store.loadPair() } }.buttonStyle(.bordered) }
-                        Button("Skip comparisons and see menus") { store.finishOnboarding() }.font(.footnote).disabled(store.onboardingBusy)
+                        Button("Try again") { Task { await store.loadPair() } }.buttonStyle(.borderedProminent)
                     }
-                    Text("Your preferences and choices are saved on this device. The backend sends relevant food preferences and earlier choices to the selected AI provider to make recommendations.").font(.caption).foregroundStyle(.secondary)
+                    Button("Skip for now") { store.finishOnboarding() }.font(.footnote).disabled(store.onboardingBusy)
+                    Text("Your answers stay editable in Preferences. Food preferences help personalize recommendations; they aren't allergy restrictions.")
+                        .font(.caption).foregroundStyle(.secondary)
                 }.padding(26)
             }.background(Color.paper)
                 .toolbar { Button { connection = true } label: { Image(systemName: "network") }.accessibilityLabel("Connection settings") }
-                .sheet(isPresented: $connection) { ConnectionView() }
-                .onAppear { likes = store.state.profile.likes.joined(separator: ", "); dislikes = store.state.profile.dislikes.joined(separator: ", ") }
+                .sheet(isPresented: $connection, onDismiss: { Task { await store.loadPair() } }) { ConnectionView() }
+                .task { await store.loadPair() }
         }
-    }
-    func option(_ text: String, choice: String) -> some View {
-        Button { Task { await store.answer(choice) } } label: {
-            HStack { Text(text).multilineTextAlignment(.leading); Spacer(); Image(systemName: "arrow.right") }.padding(20).frame(maxWidth: .infinity).background(.background, in: RoundedRectangle(cornerRadius: 18))
-        }.buttonStyle(.plain)
     }
 }
 @ViewBuilder func preferenceFields(likes: Binding<String>, dislikes: Binding<String>) -> some View {
@@ -216,7 +220,14 @@ struct PreferencesView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("Your current preferences") {
+                Section("Quick taste questions") {
+                    ForEach((store.state.profile.tastePreferences ?? [:]).keys.sorted(), id: \.self) { key in
+                        Label(tasteSummary(key, store.state.profile.tastePreferences?[key] ?? ""), systemImage: "checkmark.circle")
+                    }
+                    Button("Retake the three questions") { store.restartTasteQuestions() }
+                    Text("Update your taste with a few taps. Your saved daily votes stay unchanged.").font(.footnote).foregroundStyle(.secondary)
+                }
+                Section("Optional extra preferences") {
                     preferenceFields(likes: $likes, dislikes: $dislikes)
                     Button("Save preferences") { store.savePreferences(likes: likes, dislikes: dislikes); saved = store.error == nil; Task { await store.refresh() } }
                     if saved { Label("Preferences saved", systemImage: "checkmark.circle").foregroundStyle(.green) }

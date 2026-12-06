@@ -26,7 +26,7 @@ enum AccessToken {
     @Published var state = LocalState()
     @Published var meal = "lunch"
     @Published var recommendation: Recommendation?
-    @Published var onboarding: OnboardingResult?
+    @Published var onboarding: TasteResult?
     @Published var busy = false
     @Published var onboardingBusy = false
     @Published var error: String?
@@ -106,20 +106,37 @@ enum AccessToken {
         guard !onboardingBusy else { return }
         onboardingBusy = true
         defer { onboardingBusy = false }
-        struct Request: Encodable { let profile: Profile; let answers: [ComparisonAnswer] }
+        struct Request: Encodable { let date: String; let profile: Profile; let answers: [TasteAnswer] }
         do {
-            let response: OnboardingResult = try await post("/onboarding", body: JSONEncoder().encode(Request(profile: state.profile, answers: state.answers)))
-            var next = state; next.profile.inferences = response.inferences
+            let response: TasteResult = try await post("/taste-onboarding", body: JSONEncoder().encode(Request(date: CampusClock.day(), profile: state.profile, answers: state.tasteAnswers ?? [])))
+            if let question = response.question {
+                guard (1...3).contains(question.options.count), Set(question.options.map(\.id)).count == question.options.count,
+                      !(state.tasteAnswers ?? []).contains(where: { $0.questionID == question.id }) else { throw PlateError.invalidResponse }
+            }
+            var next = state; next.profile.tastePreferences = response.tastePreferences
             if response.done { next.onboarded = true }
             try commit(next); onboarding = response
         } catch { self.error = "Onboarding could not load. Retry or skip it. " + error.localizedDescription }
     }
     func answer(_ choice: String) async {
-        guard let pair = onboarding?.pair, !onboardingBusy, state.answers.count < 3,
-              !state.answers.contains(where: { $0.pairID == pair.id }) else { return }
-        var next = state; next.answers.append(ComparisonAnswer(pairID: pair.id, choice: choice))
-        do { try commit(next); onboarding = nil; await loadPair() }
-        catch { self.error = error.localizedDescription }
+        guard let question = onboarding?.question, !onboardingBusy,
+              (state.tasteAnswers ?? []).count < 3,
+              question.options.contains(where: { $0.id == choice }),
+              !(state.tasteAnswers ?? []).contains(where: { $0.questionID == question.id }) else { return }
+        var next = state
+        next.tasteAnswers = (next.tasteAnswers ?? []) + [TasteAnswer(questionID: question.id, choice: choice)]
+        // Save the explicit answer immediately, even if the next network request fails.
+        var tastes = next.profile.tastePreferences ?? [:]; tastes[question.id] = choice
+        next.profile.tastePreferences = tastes
+        do {
+            if next.tasteAnswers?.count == 3 { next.onboarded = true }
+            try commit(next); onboarding = nil
+            if !next.onboarded { await loadPair() }
+        } catch { self.error = error.localizedDescription }
+    }
+    func restartTasteQuestions() {
+        var next = state; next.tasteAnswers = []; next.onboarded = false
+        do { try commit(next); onboarding = nil } catch { self.error = error.localizedDescription }
     }
     func finishOnboarding() {
         var next = state; next.onboarded = true

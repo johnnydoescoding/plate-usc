@@ -157,7 +157,7 @@ struct HallCard: View {
                     Text(menu.featuredSpecialty ?? "No specials")
                         .font(.headline).fixedSize(horizontal: false, vertical: true)
                 }
-                if let photo = menu.storyPhotos?.first {
+                if menu.featuredSpecialty != nil, let photo = menu.storyPhotos?.first {
                     StoryPhotoView(photo: photo, backendURL: store.state.backendURL)
                 }
                 if let probability {
@@ -205,15 +205,16 @@ struct StoryPhotoView: View {
             if let image {
                 Image(uiImage: image).resizable().scaledToFit().frame(maxWidth: .infinity, maxHeight: 240)
                     .clipShape(RoundedRectangle(cornerRadius: 12))
-                    .accessibilityLabel("Previous serving of \(photo.specialty)")
-                Text("Previous serving\(photo.servedDate.map { " · " + $0 } ?? " · date unknown")")
+                    .accessibilityLabel("\(photo.label) of \(photo.specialty)")
+                Text(photo.kind == "generated" ? "AI-generated illustration" : "Previous serving\(photo.servedDate.map { " · " + $0 } ?? " · date unknown")")
                     .font(.caption).foregroundStyle(.secondary)
             }
         }.task(id: backendURL + photo.image) {
             image = nil
             guard photo.image.range(of: #"^[a-f0-9]{64}\.(png|jpg)$"#, options: .regularExpression) != nil,
-                  let url = URL(string: backendURL + "/story-images/" + photo.image) else { return }
+                  let url = URL(string: backendURL + (photo.kind == "generated" ? "/special-images/" : "/story-images/") + photo.image) else { return }
             var request = URLRequest(url: url)
+            request.timeoutInterval = 180
             let token = AccessToken.read()
             if !token.isEmpty { request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization") }
             do {

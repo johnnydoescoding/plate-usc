@@ -108,3 +108,24 @@ The first question asks spice tolerance; each question has at most three options
 Menu archives are stored in Git-ignored `data/menu-history/`; selection context is cached for six hours. If AI selection fails, the app uses a curated fallback and labels it. Clear tap answers are saved directly rather than being reinterpreted by a model. The new endpoint is `/taste-onboarding`; the older pair-comparison endpoint remains for reproducing the historical baseline evidence.
 
 To see this update: restart the Python backend, rebuild with ⌘R, and choose Preferences → Retake the three questions if already onboarded. Existing votes and profiles remain intact. Optional free-text editing still exists in Preferences; it is never required during onboarding.
+
+### Featured-special images
+In live mode, a card can show a photo only when it has a featured non-staple bar
+(Hot Line, then Bistro, then Grill, matching the card title). Only the items after
+that heading, up to the next bar/uppercase heading or station boundary, are used.
+Salad/deli/waffle bars do not count. No special means no image, even a saved photo.
+An approved matching historical photo takes priority over an AI illustration.
+
+When no real photo matches, the backend prepares a FLUX.1 Schnell prompt using
+only that special's item list. The iOS image request triggers generation separately
+from recommendations. It uses the existing Cloudflare account/token, four steps,
+and labels the result **AI-generated illustration**. Demo mode never generates.
+Images/specifications are stored in ignored `data/special-images/` on the backend
+machine (not yet hosted cloud storage). A content hash of the bar, ingredients,
+model and prompt version enables reuse across repeated dates and users. Changed
+ingredients get a new image. No personal preferences/history enter the prompt.
+Concurrent requests are serialized to prevent duplicate generations; failures
+cool down for five minutes and leave the card usable without an image. Image
+routes use the same optional backend access-token authentication as recommendations.
+The model may still imperfectly depict dishes; these are illustrative, not evidence
+of actual servings. No Instagram monitoring or OCR automation was added.

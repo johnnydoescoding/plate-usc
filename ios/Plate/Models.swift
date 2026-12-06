@@ -11,6 +11,7 @@ struct Station: Codable, Hashable { var name: String; var items: [MenuItem] }
 struct StoryPhoto: Codable, Hashable, Identifiable {
     var storyID: String; var image: String; var specialty: String; var label: String
     var servedDate: String?; var sourceURL: String?
+    var kind: String? = nil
     var id: String { storyID }
 }
 struct HallMenu: Codable, Identifiable, Hashable {

@@ -18,11 +18,19 @@ def normalized(text):
 
 def specialties(menu):
     for station in menu.get('stations', []):
-        for item in station['items']:
+        items = station.get('items', [])
+        for index, item in enumerate(items):
             name = item['name']
             if re.search(r'\bbar\s*(\([^)]*\)|available\b.*)?$', name, re.I) and not any(
                     word in normalized(name).split() for word in ('salad', 'deli', 'waffle')):
-                yield name, station
+                end = index + 1
+                while end < len(items):
+                    following = items[end]['name']
+                    if re.search(r'\bbar\s*(\([^)]*\)|available\b.*)?$', following, re.I) or (
+                            following.isupper() and any(c.isalpha() for c in following)):
+                        break
+                    end += 1
+                yield name, dict(station, items=items[index:end])
 
 
 def suggest_matches(lines, menus, hall_hint=None):

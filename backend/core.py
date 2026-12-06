@@ -166,7 +166,7 @@ class Engine:
             self.cache[key] = (time.monotonic(), value)
         return value
 
-    def json_request(self, url, body=None, key=None, timeout=20):
+    def json_request(self, url, body=None, key=None, timeout=20, max_bytes=2_000_000):
         headers = {"User-Agent": "Plate-Capstone/1.0", "Accept": "application/json"}
         if key:
             headers["Authorization"] = "Bearer " + key
@@ -178,7 +178,7 @@ class Engine:
             cafile = "/etc/ssl/cert.pem"
         with urllib.request.urlopen(urllib.request.Request(url, data, headers), timeout=timeout,
                                     context=ssl.create_default_context(cafile=cafile)) as response:
-            return json.loads(response.read(2_000_000))
+            return json.loads(response.read(max_bytes))
 
     def menus(self, date, meal):
         return self.menus_for_meals(date, (meal,))[meal]
@@ -263,9 +263,12 @@ class Engine:
             raise ValueError("Unknown meal")
         context = profile_context(request.get("profile", {}), request.get("history", []), date)
         menus = self.menus(date, meal)
-        from stories import photos_for_menu
+        from special_images import photo_for_menu
         for menu in menus:
-            menu['storyPhotos'] = photos_for_menu(menu)
+            try:
+                menu['storyPhotos'] = photo_for_menu(self, menu)
+            except Exception:
+                menu['storyPhotos'] = []
         available = [m for m in menus if m["status"] == "available"]
         result = {"date": date, "meal": meal, "mode": self.mode, "menus": menus, "partial": len(available) < 3,
                   "probabilities": {}, "predictionStatus": "unavailable", "message": "No valid menus are available."}

@@ -26,6 +26,23 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/health":
             return self.reply(200, {"status": "ok", "mode": engine.mode, "provider": engine.provider.name,
                                     "modelConfigured": engine.provider.configured})
+        if self.path.startswith('/special-images/'):
+            token = os.environ.get('PLATE_ACCESS_TOKEN', '')
+            if token and not hmac.compare_digest(self.headers.get('Authorization', ''), 'Bearer ' + token):
+                return self.reply(401, {'error': 'Access token required'})
+            from special_images import image_bytes
+            try:
+                body = image_bytes(engine, self.path[len('/special-images/'):])
+            except FileNotFoundError:
+                return self.reply(404, {'error': 'Not found'})
+            except Exception:
+                return self.reply(503, {'error': 'Image temporarily unavailable'})
+            self.send_response(200)
+            self.send_header('Content-Type', 'image/jpeg')
+            self.send_header('Content-Length', str(len(body)))
+            self.send_header('Cache-Control', 'private, max-age=86400')
+            self.end_headers(); self.wfile.write(body)
+            return
         if self.path.startswith('/story-images/'):
             token = os.environ.get('PLATE_ACCESS_TOKEN', '')
             if token and not hmac.compare_digest(self.headers.get('Authorization', ''), 'Bearer ' + token):

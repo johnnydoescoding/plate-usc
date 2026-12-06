@@ -129,3 +129,9 @@ cool down for five minutes and leave the card usable without an image. Image
 routes use the same optional backend access-token authentication as recommendations.
 The model may still imperfectly depict dishes; these are illustrative, not evidence
 of actual servings. No Instagram monitoring or OCR automation was added.
+
+Choice history now retains `savedProbability`, the original probability for the
+selected hall only, so the shared card can display its percentage and progress bar.
+Older choices recover that value via `/saved-probability` using their trace ID,
+date, meal and hall; the endpoint returns only that number, not trace inputs.
+If the original trace is absent, no historical probability is invented or rerun.

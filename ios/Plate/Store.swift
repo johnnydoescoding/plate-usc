@@ -75,6 +75,18 @@ enum AccessToken {
             try commit(next); recommendation = nil; mealAvailability = nil; generation = UUID(); return true
         } catch { self.error = error.localizedDescription; return false }
     }
+    func loadSavedProbability(voteID: String) async throws {
+        guard let vote = state.votes.first(where: { $0.id == voteID }), vote.savedProbability == nil else { return }
+        struct Request: Encodable { let traceID: String; let date: String; let meal: String; let hall: String }
+        struct Response: Decodable { let probability: Double? }
+        let response: Response = try await post("/saved-probability", body: JSONEncoder().encode(
+            Request(traceID: vote.traceID, date: vote.date, meal: vote.meal, hall: vote.hall)))
+        guard !Task.isCancelled, let value = response.probability, value.isFinite, (0...1).contains(value) else { return }
+        var next = state
+        guard let index = next.votes.firstIndex(where: { $0.id == voteID && $0.traceID == vote.traceID && $0.hall == vote.hall }) else { return }
+        next.votes[index].savedProbability = value
+        try commit(next)
+    }
     func loadSavedPhoto(voteID: String) async throws {
         guard let vote = state.votes.first(where: { $0.id == voteID }), vote.mode == "live",
               let menu = vote.menus.first(where: { $0.id == vote.hall }),

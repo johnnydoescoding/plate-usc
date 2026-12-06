@@ -16,6 +16,16 @@ class BackendTests(unittest.TestCase):
         self.engine.hours_for_date = lambda date: {}
         self.request = {'date':'2026-12-05','meal':'lunch','profile':{'likes':['chicken'],'dislikes':['pasta']},'history':[]}
     def tearDown(self): self.tmp.cleanup()
+    def test_saved_probability_uses_original_trace(self):
+        result = self.engine.recommend(self.request)
+        request = dict(traceID=result['traceID'], date=result['date'], meal=result['meal'], hall='evk')
+        self.assertEqual(self.engine.saved_probability(request)['probability'], result['probabilities']['evk'])
+        self.assertIsNone(self.engine.saved_probability(dict(request, meal='dinner'))['probability'])
+        self.assertIsNone(self.engine.saved_probability(dict(request, date='2000-01-01'))['probability'])
+        self.assertIsNone(self.engine.saved_probability(dict(request, traceID='00000000-0000-0000-0000-000000000000'))['probability'])
+        with self.assertRaises(ValueError):
+            self.engine.saved_probability(dict(request, traceID='../secret'))
+
     def test_clear_preference(self):
         r = self.engine.recommend(self.request)
         self.assertEqual(max(r['probabilities'],key=r['probabilities'].get),'university-village')

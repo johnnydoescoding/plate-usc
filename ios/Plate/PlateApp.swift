@@ -401,12 +401,14 @@ struct SavedChoiceCard: View {
     @State private var attempt = 0
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HallCard(menu: menu, probability: nil, locked: true, chosen: false,
+            HallCard(menu: menu, probability: vote.savedProbability, locked: true, chosen: false,
                      action: {}, savedDate: vote.date, allowVoting: false)
             if loading { ProgressView("Finding specialty image…").font(.caption) }
             if failed {
                 Button("Retry specialty image") { attempt += 1 }.font(.caption)
             }
+        }.task(id: "probability" + store.state.backendURL + vote.id + vote.traceID) {
+            try? await store.loadSavedProbability(voteID: vote.id)
         }.task(id: store.state.backendURL + vote.id + String(attempt)) {
             guard menu.featuredSpecialty != nil, menu.storyPhotos?.isEmpty != false, vote.mode == "live" else { return }
             loading = true; failed = false

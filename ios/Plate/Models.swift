@@ -106,6 +106,7 @@ struct Vote: Codable, Identifiable {
     var id: String; var date: String; var meal: String; var hall: String; var menus: [HallMenu]
     var traceID: String; var mode: String
     var predictionSeen: Bool? = nil
+    var savedProbability: Double? = nil
 }
 struct LocalState: Codable {
     var profile = Profile()
@@ -177,7 +178,8 @@ struct LocalRepository {
         next.votes.removeAll { $0.date == today }
         next.votes.append(Vote(id: voteID, date: today, meal: snapshot.meal, hall: hall,
                                menus: snapshot.menus,
-                               traceID: snapshot.traceID, mode: snapshot.mode, predictionSeen: predictionSeen))
+                               traceID: snapshot.traceID, mode: snapshot.mode, predictionSeen: predictionSeen,
+                               savedProbability: snapshot.predictionStatus == "ready" ? snapshot.probabilities[hall] : nil))
         try save(next)
         return next
     }

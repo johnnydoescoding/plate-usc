@@ -73,8 +73,10 @@ import Foundation
         precondition(changed.votes[0].traceID == "updated-trace" && changed.votes[0].predictionSeen == true)
         let encodedChoice = try JSONSerialization.jsonObject(with: JSONEncoder().encode(changed.votes[0])) as! [String: Any]
         precondition(encodedChoice["probabilities"] == nil && encodedChoice["profile"] == nil)
+        precondition(changed.votes[0].savedProbability == result.probabilities["parkside"])
         let savedChange = try repo.load()
         precondition(savedChange.votes[0].hall == "parkside")
+        precondition(savedChange.votes[0].savedProbability == result.probabilities["parkside"])
         result.meal = "dinner"; for index in result.menus.indices { result.menus[index].meal = "dinner" }
         let dinner = try repo.voting(changed, snapshot: result, hall: "evk", today: date)
         precondition(dinner.votes.count == 1 && dinner.votes[0].meal == "dinner" && dinner.votes[0].hall == "evk")

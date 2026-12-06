@@ -255,6 +255,23 @@ class Engine:
         target.write_text(json.dumps(record, indent=2, allow_nan=False))
         return trace_id
 
+    def saved_probability(self, request):
+        trace_id = str(uuid.UUID(request['traceID']))
+        if request['hall'] not in HALLS or request['meal'] not in MEALS:
+            raise ValueError('Invalid saved choice')
+        try:
+            record = json.loads((self.log_dir / (trace_id + '.json')).read_text())
+        except (OSError, ValueError):
+            return {'probability': None}
+        result = record.get('result', {})
+        if (record.get('kind') != 'recommendation' or result.get('date') != request['date']
+                or result.get('meal') != request['meal'] or result.get('predictionStatus') != 'ready'):
+            return {'probability': None}
+        probability = result.get('probabilities', {}).get(request['hall'])
+        if isinstance(probability, bool) or not isinstance(probability, (int, float)) or not math.isfinite(probability) or not 0 <= probability <= 1:
+            probability = None
+        return {'probability': probability}
+
     def recommend(self, request):
         started = time.monotonic()
         date, meal = request["date"], request["meal"]

@@ -140,20 +140,26 @@ struct Notice: View {
 struct HallCard: View {
     @EnvironmentObject var store: PlateStore
     let menu: HallMenu; let probability: Double?; let locked: Bool; let chosen: Bool; let action: () -> Void
+    var savedDate: String? = nil
+    var allowVoting = true
     @State private var menuExpanded = false
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(menu.name).font(.title2.bold())
-                    Text(menu.available ? "\(menu.items.count) dishes · \(menu.meal.capitalized)" : menu.status.capitalized).font(.caption).foregroundStyle(.secondary)
+                    if let savedDate {
+                        Text("\(savedDate) · \(menu.meal.capitalized)").font(.caption).foregroundStyle(.secondary)
+                    } else {
+                        Text(menu.available ? "\(menu.items.count) dishes · \(menu.meal.capitalized)" : menu.status.capitalized).font(.caption).foregroundStyle(.secondary)
+                    }
                 }
                 Spacer()
                 DiningLogo(hall: menu.id)
             }
             if menu.available {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Today's specialty").font(.caption).foregroundStyle(.secondary)
+                    Text(savedDate == nil ? "Today's specialty" : "Specialty").font(.caption).foregroundStyle(.secondary)
                     Text(menu.featuredSpecialty ?? "No specials")
                         .font(.headline).fixedSize(horizontal: false, vertical: true)
                 }
@@ -180,7 +186,7 @@ struct HallCard: View {
                         }
                     }.frame(maxWidth: .infinity, alignment: .leading)
                 }.font(.footnote)
-                if menu.date == CampusClock.day() {
+                if allowVoting && menu.date == CampusClock.day() {
                     Button(action: action) { Label(chosen ? "Selected" : "I prefer this one", systemImage: chosen ? "checkmark" : "heart").frame(maxWidth: .infinity).padding(.vertical, 4) }
                         .buttonStyle(.borderedProminent)
                         .tint(chosen ? Color.selectedHall : Color.cardinal)
@@ -192,7 +198,8 @@ struct HallCard: View {
             .overlay(RoundedRectangle(cornerRadius: 22).stroke(chosen ? Color.selectedHall : Color.primary.opacity(0.06), lineWidth: 1))
             .contentShape(RoundedRectangle(cornerRadius: 22))
             .onTapGesture {
-                if menuExpanded { withAnimation { menuExpanded = false } }
+                if savedDate != nil { withAnimation { menuExpanded.toggle() } }
+                else if menuExpanded { withAnimation { menuExpanded = false } }
             }
     }
 }
@@ -369,23 +376,31 @@ struct HistoryView: View {
     @State private var exportURL: URL?
     var body: some View {
         NavigationStack {
-            List {
-                if store.state.votes.isEmpty { ContentUnavailableView("Your taste, over time", systemImage: "heart.text.clipboard", description: Text("Your daily menu choices will appear here.")) }
-                ForEach(store.state.votes.reversed()) { vote in
-                    VStack(alignment: .leading, spacing: 8) {
-                        HStack { Text(hallName(vote.hall)).font(.headline); Spacer(); Text(vote.date).font(.caption.monospacedDigit()) }
-                        Text("\(vote.meal.capitalized) · \(vote.mode == "demo" ? "Sample menu" : "Live menu")").font(.subheadline).foregroundStyle(.secondary)
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 20) {
+                    if store.state.votes.isEmpty {
+                        ContentUnavailableView("Your taste, over time", systemImage: "heart.text.clipboard", description: Text("Your daily menu choices will appear here."))
+                    }
+                    ForEach(store.state.votes.sorted { $0.date > $1.date }) { vote in
                         if let chosen = vote.menus.first(where: { $0.id == vote.hall }) {
-                            Text(chosen.items.prefix(3).map(\.name).joined(separator: " · ")).font(.caption)
+                            HallCard(menu: chosen, probability: nil, locked: true, chosen: false,
+                                     action: {}, savedDate: vote.date, allowVoting: false)
+                        } else {
+                            VStack(alignment: .leading, spacing: 8) {
+                                Text(hallName(vote.hall)).font(.headline)
+                                Text("\(vote.date) · \(vote.meal.capitalized)").font(.caption).foregroundStyle(.secondary)
+                                Text("Saved menu unavailable").font(.subheadline)
+                            }.padding(20)
                         }
-                        Text("Trace \(vote.traceID.prefix(8))").font(.caption2.monospaced()).foregroundStyle(.secondary)
-                    }.padding(.vertical, 6)
-                }
-                Section {
-                    Button("Prepare feedback export") { exportURL = store.export() }
-                    if let exportURL { ShareLink("Share JSON export", item: exportURL) }
-                } footer: { Text("The export contains your food preferences, choices, menu snapshots, and prediction traces. It contains no API credentials.") }
-            }.navigationTitle("Your choices")
+                    }
+                    VStack(alignment: .leading, spacing: 10) {
+                        Button("Prepare feedback export") { exportURL = store.export() }
+                        if let exportURL { ShareLink("Share JSON export", item: exportURL) }
+                        Text("The export contains your food preferences, choices, menu snapshots, and prediction traces. It contains no API credentials.")
+                            .font(.footnote).foregroundStyle(.secondary)
+                    }.padding(.top, 8)
+                }.padding(20)
+            }.background(Color.paper).navigationTitle("Your choices")
         }
     }
 }

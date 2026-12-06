@@ -1,0 +1,50 @@
+{
+  "id": "016450c2-c048-486e-a348-7176f0e6f073",
+  "kind": "onboarding",
+  "mode": "live",
+  "timestamp": "2026-12-06T02:04:02.549719+00:00",
+  "durationMs": 190,
+  "inputs": {
+    "profile": {
+      "inferences": {}
+    },
+    "answers": [
+      {
+        "pairID": "protein-or-heat",
+        "choice": "right"
+      },
+      {
+        "pairID": "comfort-or-greens",
+        "choice": "skip"
+      }
+    ]
+  },
+  "result": {
+    "pair": {
+      "id": "protein-only",
+      "focus": "chicken",
+      "left": "Grilled chicken \u00b7 quinoa \u00b7 greens",
+      "right": "Grilled tofu \u00b7 quinoa \u00b7 greens",
+      "leftLabels": [
+        "chicken"
+      ],
+      "rightLabels": [
+        "vegetarian"
+      ]
+    },
+    "inferences": {},
+    "done": false,
+    "mode": "live"
+  },
+  "detail": {
+    "selection": {
+      "provider": "cloudflare",
+      "model": "clef-flash",
+      "usage": {
+        "input_tokens": 557,
+        "output_tokens": 0
+      },
+      "requestHash": "d99e5cbf8b16e33ec99b3920016c04c0b19cd901b34eb0a4515d000177309757"
+    }
+  }
+}

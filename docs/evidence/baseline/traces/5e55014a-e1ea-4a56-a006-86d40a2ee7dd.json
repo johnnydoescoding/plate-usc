@@ -1,0 +1,52 @@
+{
+  "id": "5e55014a-e1ea-4a56-a006-86d40a2ee7dd",
+  "kind": "onboarding",
+  "mode": "live",
+  "timestamp": "2026-12-06T02:04:02.358430+00:00",
+  "durationMs": 634,
+  "inputs": {
+    "profile": {},
+    "answers": [
+      {
+        "pairID": "protein-or-heat",
+        "choice": "right"
+      }
+    ]
+  },
+  "result": {
+    "pair": {
+      "id": "comfort-or-greens",
+      "focus": "comfort",
+      "left": "Mac and cheese \u00b7 roasted potatoes",
+      "right": "Chickpea grain bowl \u00b7 roasted greens",
+      "leftLabels": [
+        "comfort",
+        "pasta"
+      ],
+      "rightLabels": [
+        "vegetarian"
+      ]
+    },
+    "inferences": {},
+    "done": false,
+    "mode": "live"
+  },
+  "detail": {
+    "provider": "cloudflare",
+    "model": "clef-flash",
+    "usage": {
+      "input_tokens": 407,
+      "output_tokens": 0
+    },
+    "requestHash": "fdcd256238e4a40410a9d298c08964da35c3aca77afeb969bf7a7877c72ffbd3",
+    "selection": {
+      "provider": "cloudflare",
+      "model": "clef-flash",
+      "usage": {
+        "input_tokens": 656,
+        "output_tokens": 0
+      },
+      "requestHash": "72548cd36fd114ad0c8bf011b45db4a1c7584de5b86cbe0c4ed363ab0c0552c1"
+    }
+  }
+}

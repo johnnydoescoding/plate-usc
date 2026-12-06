@@ -2,6 +2,7 @@
 Run scripts/test.sh first. This is behavioral evidence, not real taste accuracy.
 """
 import copy
+import argparse
 import datetime
 import json
 from pathlib import Path
@@ -13,7 +14,10 @@ from config import load_env
 from core import Engine, HALLS, PAIRS, demo_menus, normalize_menu
 load_env()
 ROOT=Path(__file__).resolve().parents[1]
-OUT=ROOT/'docs/evidence/baseline'
+parser=argparse.ArgumentParser()
+parser.add_argument('--output',default='baseline',choices=['baseline','experiment-1','experiment-2'])
+args=parser.parse_args()
+OUT=ROOT/'docs/evidence'/args.output
 OUT.mkdir(parents=True,exist_ok=True)
 engine=Engine(mode='live',log_dir=OUT/'traces')
 menus=demo_menus('2026-12-05','lunch')

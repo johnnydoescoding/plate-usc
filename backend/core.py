@@ -267,6 +267,13 @@ class Engine:
                     for label in pair[latest["choice"] + "Labels"]:
                         inferences[label] = "like"
         remaining = [p for p in PAIRS if p["id"] not in seen]
+        # Experiment 1: resolve an observed confound before asking an unrelated question.
+        # AI still chooses between the valid protein/heat follow-ups.
+        if answers and answers[-1]["pairID"] == "protein-or-heat" and answers[-1]["choice"] != "skip":
+            relevant = [p for p in remaining if p["id"] in ("heat-only", "protein-only")]
+            if relevant:
+                remaining = relevant
+                detail["candidateRule"] = "Resolve protein-versus-heat ambiguity before exploring another preference"
         next_pair = None
         if len(answers) < 3 and remaining:
             if self.mode == "live":

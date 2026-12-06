@@ -5,6 +5,7 @@ struct Profile: Codable {
     var dislikes: [String] = []
     var inferences: [String: String] = [:]
     var tastePreferences: [String: String]? = nil
+    var ethnicity: String? = nil
 }
 struct MenuItem: Codable, Hashable { var name: String; var labels: [String] }
 struct Station: Codable, Hashable { var name: String; var items: [MenuItem] }
@@ -96,7 +97,7 @@ struct OnboardingResult: Codable {
     var pair: Pair?; var inferences: [String: String]; var done: Bool; var mode: String; var traceID: String
 }
 struct TasteOption: Codable, Identifiable { var id: String; var label: String }
-struct TasteQuestion: Codable, Identifiable { var id: String; var title: String; var options: [TasteOption] }
+struct TasteQuestion: Codable, Identifiable { var id: String; var title: String; var options: [TasteOption]; var inputType: String? = nil }
 struct TasteAnswer: Codable { var questionID: String; var choice: String }
 struct TasteResult: Codable {
     var question: TasteQuestion?; var tastePreferences: [String: String]; var done: Bool
@@ -189,7 +190,8 @@ func tasteSummary(_ key: String, _ value: String) -> String {
     let labels = [
         "spice": ["mild":"Mild spice", "medium":"A little heat", "hot":"Lots of heat"],
         "cuisine": ["asian":"Asian dishes", "mexican":"Mexican dishes", "either":"Asian or Mexican dishes"],
-        "protein": ["chicken":"Chicken", "plant":"Tofu or beans", "either":"Chicken, tofu, or beans"],
+        "protein": ["meat":"Meat", "chicken":"Chicken", "plant":"Plant-based", "either":"Meat or plant-based"],
+        "preparation": ["crispy":"Crispy and fried", "grilled":"Grilled or roasted", "either":"Any cooking style"],
         "sauce": ["tomato":"Tomato sauce", "creamy":"Creamy sauce", "either":"Tomato or creamy sauce"],
         "seafood": ["yes":"Love seafood", "sometimes":"Seafood sometimes", "no":"Prefer no seafood"],
         "style": ["comfort":"Comfort food", "fresh":"Bowls and salads", "either":"Comfort food or fresh bowls"]

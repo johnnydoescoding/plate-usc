@@ -124,7 +124,7 @@ enum AccessToken {
         recommendation = nil; busy = true
         struct Request: Encodable { let date: String; let meal: String; let profile: Profile; let history: [Vote] }
         do {
-            let request = Request(date: today, meal: selected, profile: state.profile, history: state.votes)
+            let request = Request(date: today, meal: selected, profile: foodProfile, history: state.votes)
             let response: Recommendation = try await post("/recommend", body: JSONEncoder().encode(request))
             try response.validate(date: today, meal: selected)
             guard generation == id, !Task.isCancelled, menuDay == today else { return }
@@ -147,15 +147,30 @@ enum AccessToken {
             if generation == id { mealAvailability = nil }
         }
     }
+    private var foodProfile: Profile {
+        var profile = state.profile
+        profile.ethnicity = nil
+        return profile
+    }
     func loadPair() async {
         guard !onboardingBusy else { return }
         onboardingBusy = true
         defer { onboardingBusy = false }
+        // Restart a partially completed legacy adaptive flow in the new fixed order.
+        let expected = ["spice", "seafood", "protein", "ethnicity", "preparation"]
+        let existing = state.tasteAnswers ?? []
+        if existing.count > 5 || existing.enumerated().contains(where: { index, answer in
+            index >= expected.count || answer.questionID != expected[index] ||
+            (answer.questionID == "protein" && !["meat", "plant", "either"].contains(answer.choice))
+        }) {
+            var reset = state; reset.tasteAnswers = []
+            do { try commit(reset) } catch { self.error = error.localizedDescription; return }
+        }
         struct Request: Encodable { let date: String; let profile: Profile; let answers: [TasteAnswer] }
         do {
-            let response: TasteResult = try await post("/taste-onboarding", body: JSONEncoder().encode(Request(date: CampusClock.day(), profile: state.profile, answers: state.tasteAnswers ?? [])))
+            let response: TasteResult = try await post("/taste-onboarding", body: JSONEncoder().encode(Request(date: CampusClock.day(), profile: foodProfile, answers: state.tasteAnswers ?? [])))
             if let question = response.question {
-                guard (1...3).contains(question.options.count), Set(question.options.map(\.id)).count == question.options.count,
+                guard (question.id == "ethnicity" ? question.inputType == "text" && question.options.isEmpty : (1...3).contains(question.options.count)), Set(question.options.map(\.id)).count == question.options.count,
                       !(state.tasteAnswers ?? []).contains(where: { $0.questionID == question.id }) else { throw PlateError.invalidResponse }
             }
             var next = state; next.profile.tastePreferences = response.tastePreferences
@@ -165,16 +180,20 @@ enum AccessToken {
     }
     func answer(_ choice: String) async {
         guard let question = onboarding?.question, !onboardingBusy,
-              (state.tasteAnswers ?? []).count < 3,
-              question.options.contains(where: { $0.id == choice }),
+              (state.tasteAnswers ?? []).count < 5,
+              (question.id == "ethnicity" || question.options.contains(where: { $0.id == choice })),
               !(state.tasteAnswers ?? []).contains(where: { $0.questionID == question.id }) else { return }
         var next = state
-        next.tasteAnswers = (next.tasteAnswers ?? []) + [TasteAnswer(questionID: question.id, choice: choice)]
+        next.tasteAnswers = (next.tasteAnswers ?? []) + [TasteAnswer(questionID: question.id, choice: question.id == "ethnicity" ? "skip" : choice)]
         // Save the explicit answer immediately, even if the next network request fails.
-        var tastes = next.profile.tastePreferences ?? [:]; tastes[question.id] = choice
+        var tastes = next.profile.tastePreferences ?? [:]
+        if question.id == "ethnicity" {
+            let text = choice.trimmingCharacters(in: .whitespacesAndNewlines)
+            next.profile.ethnicity = text.isEmpty ? nil : text
+        } else { tastes[question.id] = choice }
         next.profile.tastePreferences = tastes
         do {
-            if next.tasteAnswers?.count == 3 { next.onboarded = true }
+            if next.tasteAnswers?.count == 5 { next.onboarded = true }
             try commit(next); onboarding = nil
             if !next.onboarded { await loadPair() }
         } catch { self.error = error.localizedDescription }

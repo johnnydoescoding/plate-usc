@@ -276,6 +276,7 @@ struct DiningLogo: View {
 }
 struct OnboardingView: View {
     @EnvironmentObject var store: PlateStore
+    @State private var ethnicity = ""
     @State private var connection = false
     var body: some View {
         NavigationStack {
@@ -283,14 +284,20 @@ struct OnboardingView: View {
                 VStack(alignment: .leading, spacing: 24) {
                     Image(systemName: "fork.knife.circle.fill").font(.system(size: 48)).foregroundStyle(Color.cardinal)
                     Text("Let's find your flavor.").font(.system(size: 34, weight: .bold, design: .serif))
-                    Text("Just three quick taps. No typing.").foregroundStyle(.secondary)
-                    Text("QUESTION \(min((store.state.tasteAnswers ?? []).count + 1, 3)) OF 3")
+                    Text("Five quick questions. Ethnicity is optional.").foregroundStyle(.secondary)
+                    Text("QUESTION \(min((store.state.tasteAnswers ?? []).count + 1, 5)) OF 5")
                         .font(.caption.weight(.semibold)).tracking(2).foregroundStyle(Color.cardinal)
                     if store.onboardingBusy {
                         ProgressView((store.state.tasteAnswers ?? []).isEmpty ? "Getting started…" : "Finding your next question…")
                             .frame(maxWidth: .infinity).padding(.vertical, 30)
                     } else if let result = store.onboarding, let question = result.question {
                         Text(question.title).font(.title2.bold()).fixedSize(horizontal: false, vertical: true)
+                        if question.id == "ethnicity" {
+                            Text("Optional").font(.caption).foregroundStyle(.secondary)
+                            TextField("Your ethnicity", text: $ethnicity).textFieldStyle(.roundedBorder)
+                            Button("Continue") { Task { await store.answer(ethnicity) } }.buttonStyle(.borderedProminent)
+                            Button("Skip") { Task { await store.answer("") } }.buttonStyle(.bordered)
+                        }
                         ForEach(question.options) { option in
                             Button { Task { await store.answer(option.id) } } label: {
                                 HStack {
@@ -322,47 +329,23 @@ struct OnboardingView: View {
         }
     }
 }
-@ViewBuilder func preferenceFields(likes: Binding<String>, dislikes: Binding<String>) -> some View {
-    VStack(alignment: .leading, spacing: 8) {
-        Text("Foods & flavors you like").font(.subheadline.bold())
-        TextField("e.g. spicy food, chicken, tomato pasta", text: likes, axis: .vertical).textFieldStyle(.roundedBorder)
-        Text("Foods & flavors you dislike").font(.subheadline.bold()).padding(.top, 8)
-        TextField("e.g. creamy sauces, mushrooms", text: dislikes, axis: .vertical).textFieldStyle(.roundedBorder)
-        Text("Separate preferences with commas. These describe taste, not allergy restrictions.").font(.caption).foregroundStyle(.secondary)
-    }
-}
 struct PreferencesView: View {
     @EnvironmentObject var store: PlateStore
-    @State private var likes = ""
-    @State private var dislikes = ""
-    @State private var connection = false
-    @State private var saved = false
     var body: some View {
         NavigationStack {
             Form {
-                Section("Quick taste questions") {
-                    ForEach((store.state.profile.tastePreferences ?? [:]).keys.sorted(), id: \.self) { key in
-                        Label(tasteSummary(key, store.state.profile.tastePreferences?[key] ?? ""), systemImage: "checkmark.circle")
+                Section("Your preferences") {
+                    ForEach(["spice", "seafood", "protein", "preparation"], id: \.self) { key in
+                        if let value = store.state.profile.tastePreferences?[key] {
+                            Label(tasteSummary(key, value), systemImage: "checkmark.circle")
+                        }
                     }
-                    Button("Retake the three questions") { store.restartTasteQuestions() }
-                    Text("Update your taste with a few taps. Your saved daily votes stay unchanged.").font(.footnote).foregroundStyle(.secondary)
+                    LabeledContent("Ethnicity", value: store.state.profile.ethnicity ?? "Not provided")
+                    Button("Retake the five questions") { store.restartTasteQuestions() }
+                    Text("Your saved choices stay unchanged.").font(.footnote).foregroundStyle(.secondary)
                 }
-                Section("Optional extra preferences") {
-                    preferenceFields(likes: $likes, dislikes: $dislikes)
-                    Button("Save preferences") { store.savePreferences(likes: likes, dislikes: dislikes); saved = store.error == nil; Task { await store.refresh() } }
-                    if saved { Label("Preferences saved", systemImage: "checkmark.circle").foregroundStyle(.green) }
-                }
-                Section {
-                    if store.state.profile.inferences.isEmpty { Text("No tentative preferences yet.").foregroundStyle(.secondary) }
-                    ForEach(store.state.profile.inferences.keys.sorted(), id: \.self) { key in
-                        HStack { Text("\(store.state.profile.inferences[key] ?? "like"): \(key)"); Spacer(); Button("Remove") { store.removeInference(key) } }
-                    }
-                } header: { Text("Tentative onboarding inferences") } footer: { Text("These can be wrong. Remove an inference or set an explicit preference above to override it.") }
-                Section("Connection") { Button("Backend settings") { connection = true }; Text(store.state.backendURL).font(.caption.monospaced()) }
                 Section("About Plate") { Text("Plate estimates menu appeal, not location, queues, nutrition, or allergy safety. It is an independent student capstone, not an official USC app.").font(.footnote) }
             }.navigationTitle("Preferences")
-                .onAppear { likes = store.state.profile.likes.joined(separator: ", "); dislikes = store.state.profile.dislikes.joined(separator: ", ") }
-                .sheet(isPresented: $connection) { ConnectionView() }
         }
     }
 }

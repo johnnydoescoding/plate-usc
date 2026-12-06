@@ -45,10 +45,6 @@ struct TodayView: View {
                         Spacer()
                         Text(CampusClock.day()).font(.caption.monospacedDigit())
                     }.foregroundStyle(.secondary)
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("What sounds\ngood today?").font(.system(size: 38, weight: .bold, design: .serif))
-                        Text("Three halls. A little less deciding.").foregroundStyle(.secondary)
-                    }
                     HStack(spacing: 6) {
                         ForEach(store.meals, id: \.self) { meal in
                             MealOption(meal: meal, status: store.mealAvailability?.meals[meal] ?? "unknown",
@@ -60,13 +56,6 @@ struct TodayView: View {
                     } else if let result = store.recommendation {
                         if result.mode == "demo" {
                             Notice(text: "Demo · sample menus and simulated scores. Not live AI predictions.", icon: "testtube.2")
-                        }
-                        if result.partial { Notice(text: "Partial comparison · some halls have no valid menu for this meal.", icon: "exclamationmark.circle") }
-                        if result.predictionStatus != "ready" { Notice(text: result.message, icon: "sparkles") }
-                        if let vote = store.todayVote {
-                            Notice(text: "Today's choice: \(hallName(vote.hall)) · \(vote.meal). Tap another hall to change it.", icon: "checkmark.seal.fill")
-                        } else {
-                            Text("Tap your favorite. You can change today's choice anytime.").font(.footnote).foregroundStyle(.secondary)
                         }
                         ForEach(result.menus) { menu in
                             HallCard(menu: menu, probability: result.probabilities[menu.id],

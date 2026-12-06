@@ -7,12 +7,18 @@ import Foundation
         let date = "2026-12-05"
         let item = MenuItem(name: "Grilled chicken", labels: [])
         let menu = HallMenu(id: "evk", name: "EVK", date: date, meal: "lunch", status: "available", message: "", stations: [Station(name: "Hot line", items: [item])])
-        var grouped = menu
-        grouped.stations[0].items.append(MenuItem(name: "Bread", labels: ["Wheat"], isStaple: true))
-        precondition(grouped.rotatingItems == [item] && grouped.stapleItems.count == 1)
-        precondition(grouped.sections(staples: true)[0].items[0].labels == ["Wheat"])
-        let legacyItem = try JSONDecoder().decode(MenuItem.self, from: Data(#"{"name":"Rice","labels":[]}"#.utf8))
-        precondition(legacyItem.isStaple == nil)
+        precondition(menu.featuredSpecialty == nil)
+        var featured = menu
+        featured.stations = [Station(name: "Fresh from the Farm", items: [MenuItem(name: "SALAD AND DELI BAR", labels: [])]),
+                             Station(name: "Grill", items: [MenuItem(name: "BURGER BAR", labels: [])]),
+                             Station(name: "Hot Line", items: [MenuItem(name: "WET BURRITO BAR", labels: [])])]
+        precondition(featured.featuredSpecialty == "Wet Burrito Bar")
+        featured.stations = [Station(name: "Hot Line", items: [MenuItem(name: "Louisiana Bowl Bar", labels: [])])]
+        precondition(featured.featuredSpecialty == "Louisiana Bowl Bar")
+        featured.stations[0].items = [MenuItem(name: "NACHO BAR (Available at 2pm)", labels: [])]
+        precondition(featured.featuredSpecialty == "NACHO BAR (Available at 2pm)")
+        featured.stations[0].items = [MenuItem(name: "Barley Soup", labels: []), MenuItem(name: "Burrito Bar Beef Carne Asada", labels: []), MenuItem(name: "SALAD BAR", labels: [])]
+        precondition(featured.featuredSpecialty == nil)
         var result = Recommendation(date: date, meal: "lunch", mode: "live", menus: [menu], partial: true, probabilities: ["evk": 1], predictionStatus: "ready", message: "", traceID: "test", provider: "cloudflare")
         try result.validate(date: date, meal: "lunch")
         var state = LocalState(); state.profile.likes = ["chicken"]

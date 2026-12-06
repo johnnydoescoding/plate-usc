@@ -6,20 +6,32 @@ struct Profile: Codable {
     var inferences: [String: String] = [:]
     var tastePreferences: [String: String]? = nil
 }
-struct MenuItem: Codable, Hashable { var name: String; var labels: [String]; var isStaple: Bool? = nil }
+struct MenuItem: Codable, Hashable { var name: String; var labels: [String] }
 struct Station: Codable, Hashable { var name: String; var items: [MenuItem] }
 struct HallMenu: Codable, Identifiable, Hashable {
     var id: String; var name: String; var date: String; var meal: String
     var status: String; var message: String; var stations: [Station]
     var available: Bool { status == "available" && stations.contains { !$0.items.isEmpty } }
     var items: [MenuItem] { stations.flatMap(\.items) }
-    var rotatingItems: [MenuItem] { items.filter { $0.isStaple != true } }
-    var stapleItems: [MenuItem] { items.filter { $0.isStaple == true } }
-    func sections(staples: Bool) -> [Station] {
-        stations.compactMap { station in
-            let filtered = station.items.filter { ($0.isStaple == true) == staples }
-            return filtered.isEmpty ? nil : Station(name: station.name, items: filtered)
+    var featuredSpecialty: String? {
+        // USC lists themed bars as menu headings. Prefer the main serving stations.
+        let priority = ["hot line", "bistro", "grill"]
+        let ordered = stations.enumerated().sorted {
+            let left = priority.firstIndex(of: $0.element.name.lowercased()) ?? priority.count
+            let right = priority.firstIndex(of: $1.element.name.lowercased()) ?? priority.count
+            return left == right ? $0.offset < $1.offset : left < right
         }
+        for entry in ordered {
+            for item in entry.element.items {
+                let name = item.name.trimmingCharacters(in: .whitespacesAndNewlines)
+                let lower = name.lowercased()
+                // Everyday salad/deli/waffle bars aren't the featured specialty.
+                guard !["salad", "deli", "waffle"].contains(where: { lower.contains($0) }),
+                      lower.range(of: #"\bbar\s*(\([^)]*\)|available\b.*)?$"#, options: .regularExpression) != nil else { continue }
+                return name == name.uppercased() ? name.capitalized : name
+            }
+        }
+        return nil
     }
 }
 struct Recommendation: Codable {

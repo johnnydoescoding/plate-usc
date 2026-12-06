@@ -62,10 +62,11 @@ Trace [4eccb9cc…](evidence/baseline/traces/4eccb9cc-b736-4757-bac7-072caf91ef1
 
 ## Hands-on Xcode checklist (pending)
 
+Specialty-card revision: restored the ungrouped full menu and removed historical staple classification. Cards select a published themed bar (Hot Line, then Bistro, then Grill) or show “No specials.” Swift checks cover main-station priority, wet burrito and Louisiana bowl bar names, time-qualified headings, and exclusion of everyday bars and ingredient names. All 22 Python tests, Swift checks, and the simulator build pass. Visual verification remains pending.
+
 - Complete onboarding once and relaunch: homepage opens directly.
 - Enter a new preference and verify the next request uses it.
 - Confirm probabilities display immediately. Expand each hall's full menu and tap its card or dishes to collapse; confirm the dropdown and voting button still work. Check small and large text sizes.
-- Confirm recurring items move into the nested Everyday staples section, dietary labels remain visible there, and closing the card resets that section to collapsed.
 - Rapidly switch lunch/dinner: old meal cards must not reappear under the new selection.
 - Record a vote, confirm it, relaunch, and switch meals: vote remains locked.
 - Export JSON and confirm saved profile, menu snapshot, and `predictionSeen` flag.
@@ -73,8 +74,6 @@ Trace [4eccb9cc…](evidence/baseline/traces/4eccb9cc-b736-4757-bac7-072caf91ef1
 - On an iPhone, verify local-network permission, Mac URL, backend access token, and signing.
 
 ## Real preference evaluation remains pending
-
-Everyday staples revision: 25 Python tests and the Swift state checks pass; the iOS simulator build succeeds. Tests cover the exact 80% boundary, seven distinct days minimum, duplicate dishes/days, hall/meal/date isolation, retained dietary labels, legacy decoding, and prioritizing rotating dishes in bounded model context. A live USC dinner check for 2026-12-05 found 14 valid prior days per hall: EVK 2 staples out of 21 items (SALAD AND DELI BAR, Assorted Fruits), Parkside 0/32, Village 0/49. No model accuracy claim follows from that check. Nested disclosure interactions still require hands-on simulator verification.
 
 The current UI displays predictions immediately and marks those votes as prediction-exposed. Blind preference evaluation requires separately collected choices before prediction exposure; the ordinary recommendation flow no longer collects those. Each new vote stores the then-current profile and prediction visibility. For eligible historical blind choices, choose a held-out date boundary before inspecting scores, then run:
 

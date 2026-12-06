@@ -1,0 +1,91 @@
+import Foundation
+
+struct Profile: Codable {
+    var likes: [String] = []
+    var dislikes: [String] = []
+    var inferences: [String: String] = [:]
+}
+struct MenuItem: Codable, Hashable { var name: String; var labels: [String] }
+struct Station: Codable, Hashable { var name: String; var items: [MenuItem] }
+struct HallMenu: Codable, Identifiable, Hashable {
+    var id: String; var name: String; var date: String; var meal: String
+    var status: String; var message: String; var stations: [Station]
+    var available: Bool { status == "available" && stations.contains { !$0.items.isEmpty } }
+    var items: [MenuItem] { stations.flatMap(\.items) }
+}
+struct Recommendation: Codable {
+    var date: String; var meal: String; var mode: String; var menus: [HallMenu]
+    var partial: Bool; var probabilities: [String: Double]; var predictionStatus: String
+    var message: String; var traceID: String; var provider: String?
+    func validate(date expectedDate: String, meal expectedMeal: String) throws {
+        guard date == expectedDate, meal == expectedMeal,
+              Set(menus.map(\.id)).count == menus.count,
+              menus.allSatisfy({ $0.date == date && $0.meal == meal }) else { throw PlateError.invalidResponse }
+        if predictionStatus == "ready" {
+            let ids = Set(menus.filter(\.available).map(\.id))
+            guard !ids.isEmpty, Set(probabilities.keys) == ids,
+                  probabilities.values.allSatisfy({ $0.isFinite && (0...1).contains($0) }),
+                  abs(probabilities.values.reduce(0, +) - 1) <= 0.001 else { throw PlateError.invalidResponse }
+        }
+    }
+}
+struct Pair: Codable, Identifiable { var id: String; var focus: String; var left: String; var right: String }
+struct ComparisonAnswer: Codable { var pairID: String; var choice: String }
+struct OnboardingResult: Codable {
+    var pair: Pair?; var inferences: [String: String]; var done: Bool; var mode: String; var traceID: String
+}
+struct Vote: Codable, Identifiable {
+    var id: String; var date: String; var meal: String; var hall: String; var menus: [HallMenu]
+    var probabilities: [String: Double]; var traceID: String; var mode: String
+}
+struct LocalState: Codable {
+    var profile = Profile()
+    var votes: [Vote] = []
+    var answers: [ComparisonAnswer] = []
+    var onboarded = false
+    var preferencesEntered = false
+    var backendURL = "http://127.0.0.1:8765"
+}
+enum PlateError: LocalizedError {
+    case invalidResponse, duplicateVote, staleVote, storage, server(String)
+    var errorDescription: String? {
+        switch self {
+        case .invalidResponse: return "The backend returned an invalid or mismatched response. Please retry."
+        case .duplicateVote: return "You already voted today. Your choice is saved and cannot be changed."
+        case .staleVote: return "This menu is no longer current. Refresh before voting."
+        case .storage: return "Your local data could not be saved. Your previous data has been preserved."
+        case .server(let text): return text
+        }
+    }
+}
+enum CampusClock {
+    static func day(_ date: Date = Date()) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone(identifier: "America/Los_Angeles")
+        formatter.dateFormat = "yyyy-MM-dd"
+        return formatter.string(from: date)
+    }
+}
+struct LocalRepository {
+    let url: URL
+    func load() throws -> LocalState {
+        guard FileManager.default.fileExists(atPath: url.path) else { return LocalState() }
+        return try JSONDecoder().decode(LocalState.self, from: Data(contentsOf: url))
+    }
+    func save(_ state: LocalState) throws {
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let encoder = JSONEncoder(); encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        try encoder.encode(state).write(to: url, options: .atomic)
+    }
+    func voting(_ state: LocalState, snapshot: Recommendation, hall: String, today: String) throws -> LocalState {
+        guard !state.votes.contains(where: { $0.date == today }) else { throw PlateError.duplicateVote }
+        guard snapshot.date == today, snapshot.menus.contains(where: { $0.id == hall && $0.available }) else { throw PlateError.staleVote }
+        var next = state
+        next.votes.append(Vote(id: UUID().uuidString, date: today, meal: snapshot.meal, hall: hall,
+                               menus: snapshot.menus, probabilities: snapshot.probabilities,
+                               traceID: snapshot.traceID, mode: snapshot.mode))
+        try save(next)
+        return next
+    }
+}

@@ -1,0 +1,71 @@
+# Plate · USC dining, personalized
+
+A SwiftUI iOS capstone that compares **one selected meal** across EVK, Parkside, and USC Village. It saves preferences and one immutable daily vote locally, asks up to three adaptive menu comparisons, and uses Clef-flash (or Jev) through a Python backend. Independent student project; not affiliated with USC.
+
+## Run in Xcode (simulator)
+
+Requirements: macOS, Xcode 15+ with an iOS 17+ simulator runtime, Python 3.9+. No Python packages or Swift dependencies are required.
+
+1. Clone this private repository using your GitHub account.
+2. In the repository root, copy `.env.example` to `.env` and set your Cloudflare account ID and Workers AI token. The local checkout used during development is already configured. `.env` is ignored by Git.
+3. Run `python3 backend/server.py` from the repository root. Leave Terminal running.
+4. Open **`ios/Plate.xcodeproj`**, select the **Plate** scheme and an iPhone simulator, then press **⌘R**.
+5. The app defaults to `http://127.0.0.1:8765`. Enter likes/dislikes, answer or skip comparisons, and choose a meal.
+
+For credential-free UI testing, run `PLATE_MODE=demo python3 backend/server.py`. Demo mode uses labeled sample menus and a deterministic test scorer, not live AI. Restart the server to change modes. Demo votes count toward the same local daily vote lock; use a fresh simulator installation if you need a separate clean demo profile.
+
+## Run on your iPhone
+
+1. Connect your iPhone to your Mac. In Xcode → Settings → Accounts, add your Apple Account.
+2. In Plate target → Signing & Capabilities, choose your **Personal Team** or developer team. Change the bundle identifier if Xcode reports it is unavailable.
+3. Select the connected iPhone as the run destination. Follow Xcode's pairing/trust prompts; enable Developer Mode on the phone if requested, then press ⌘R. A paid developer membership is not required for personal device testing; free provisioning has restrictions and may require periodic re-signing.
+4. Put your Mac and iPhone on the **same trusted Wi-Fi network**. In `.env`, set `PLATE_ACCESS_TOKEN` to a long random value (generate one with `python3 -c 'import secrets; print(secrets.token_urlsafe(32))'`). This is a separate backend password, not your Cloudflare token.
+5. Restart the backend with `python3 backend/server.py --lan`. Allow incoming Python connections if macOS asks. The server now listens on your local network; do not expose it to the public internet.
+6. Find your Mac's Wi-Fi IP address in System Settings → Wi-Fi → Details → TCP/IP. In Plate → Preferences → Backend settings (or the network icon during onboarding), set `http://YOUR_MAC_IP:8765` and enter the matching `PLATE_ACCESS_TOKEN`. Accept the app's local-network prompt.
+7. Your Mac and the backend must remain running. A phone's `127.0.0.1` refers to the phone itself, so it will not reach your Mac.
+
+Debug builds permit HTTP for local development. Release builds require secure connections except for Apple's local-network exception. Remote hosting needs HTTPS, proper authentication/rate limiting, and a production server; this local development server is not a public deployment.
+
+Apple setup reference: https://developer.apple.com/documentation/xcode/running-your-app-in-simulator-or-on-a-device
+
+## Switch to Jev later
+
+In `.env`, set `DECISION_PROVIDER=jev` and `TYPESAFE_API_KEY=...`, then restart the backend. No app changes are needed. `backend/providers.py` converts provider-specific envelopes into the same choice contract. Traces identify the provider/model; prediction caches are provider-specific. Re-run evaluations after switching. Jev's adapter is contract-tested; a live Jev key was not available for verification.
+
+## Behavior and data
+
+- Three hall cards include full menus, missing-data states, and option probabilities (not the provider's separate confidence statistic).
+- Predictions initially stay hidden so you can record a choice without being influenced by them. Tap **Reveal predictions** if you want a recommendation first. Voting also reveals predictions.
+- Votes are final for the Los Angeles calendar date, across meals and app restarts. The confirmation dialog makes this explicit. This is local single-device storage, not a tamper-proof multi-user service.
+- Meal changes clear prior results; date/meal validation and request-generation checks reject stale responses.
+- Explicit preferences take priority over tentative onboarding inferences and earlier votes. Inferences are removable in Preferences.
+- The most recent five **earlier** votes supply memory; same-day and future votes are excluded. Each historical/current menu is limited to 25 dish names in model context to bound costs. Full menus remain visible and saved locally. This truncation is a known quality tradeoff.
+- Missing model output never becomes an invented fallback prediction. Valid menus remain usable for voting.
+- Preferences and votes are in Application Support/Plate/state.json. A corrupt file is preserved and blocks further writes. To recover, stop the app and restore a valid backup of that file; deleting the app removes local data. JSON export is available in Your choices.
+- The backend keeps timestamped JSON traces under `logs/` (Git-ignored), with context, instructions, outputs, failures, latency, and usage. These can contain personal food preferences; inspect before sharing. Credentials never enter traces or the app. The optional backend access token uses iOS Keychain.
+- Dish labels are menu information, not allergy or nutrition advice.
+
+## Tests and evidence
+
+```sh
+./scripts/test.sh
+xcodebuild -project ios/Plate.xcodeproj -scheme Plate -configuration Debug \
+  -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+  -derivedDataPath .build CODE_SIGNING_ALLOWED=NO build
+python3 tests/run_baseline.py
+```
+
+The first command runs deterministic backend tests and a compiled Swift test for persistence, vote locking, date boundaries, and response validation. The last command makes real provider calls on **synthetic menus**, writes eight baseline cases and sanitized synthetic traces into `docs/evidence/baseline/`, and requires valid credentials. These tests do not prove real preference accuracy or replace hands-on UI testing.
+
+The initial functional version is tagged `baseline-v0.1`. See `docs/VALIDATION.md` for actual results and remaining checks. There are no fabricated user-study results or completed before/after experiments. Those require collecting choices and running the planned experiments.
+
+## Files
+
+- `ios/Plate/`: SwiftUI screens, local models/storage, async networking.
+- `backend/`: USC API normalization, provider adapters, adaptive onboarding, bounded context, tracing, local HTTP server.
+- `tests/`: deterministic tests and live synthetic baseline cases.
+- `scripts/generate_project.py`: reproducible dependency-free Xcode project generator.
+
+Architecture: SwiftUI → local profile/history → Python backend → USC menus + Cloudflare/Jev → validated probabilities → daily vote → local memory for later dates.
+
+API references: https://developers.cloudflare.com/workers-ai/models/clef-flash/ and https://docs.typesafe.ai/primitives/choice

@@ -122,7 +122,11 @@ struct HallCard: View {
                     Text(menu.available ? "\(menu.items.count) dishes · \(menu.meal.capitalized)" : menu.status.capitalized).font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer()
-                Image(systemName: menu.id == "parkside" ? "leaf" : menu.id == "evk" ? "house" : "building.2").font(.title2).foregroundStyle(Color.cardinal)
+                Image(menu.id)
+                    .renderingMode(.template).resizable().scaledToFit()
+                    .frame(width: 108, height: 60, alignment: .trailing)
+                    .foregroundStyle(Color.cardinal)
+                    .accessibilityHidden(true)
             }
             if menu.available {
                 VStack(alignment: .leading, spacing: 4) {

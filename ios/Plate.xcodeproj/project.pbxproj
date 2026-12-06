@@ -1,5 +1,11 @@
 // !$*UTF8*$!
 { archiveVersion = 1; classes = {}; objectVersion = 56; objects = {
+4BFE732CDFBC03809E4A83B9 = { isa = PBXFileReference; lastKnownFileType = image.png; path = "Logos/evk.png"; sourceTree = "<group>"; };
+F4FBD5050A473E9263892B11 = { isa = PBXBuildFile; fileRef = 4BFE732CDFBC03809E4A83B9; };
+EEF6B9FD3918AD645DB99E81 = { isa = PBXFileReference; lastKnownFileType = image.png; path = "Logos/parkside.png"; sourceTree = "<group>"; };
+D72B53A82197D3801B4345EA = { isa = PBXBuildFile; fileRef = EEF6B9FD3918AD645DB99E81; };
+33E98330C063C0E219ECCAF6 = { isa = PBXFileReference; lastKnownFileType = image.png; path = "Logos/university-village.png"; sourceTree = "<group>"; };
+720AE38460E676DAFFF3601B = { isa = PBXBuildFile; fileRef = 33E98330C063C0E219ECCAF6; };
 8BF4A28E43F6CF370D3EE1C2 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
 487C502A5481E87001E8CC43 = { isa = PBXBuildFile; fileRef = 8BF4A28E43F6CF370D3EE1C2; };
 0991948DBEFEC33CC776D59D = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Store.swift; sourceTree = "<group>"; };
@@ -9,8 +15,8 @@ D90ABC8F889A543DDD29355F = { isa = PBXBuildFile; fileRef = E173C7B2F7AE31AB4D277
 38A007151ABE87CC01A5B6E9 = { isa = PBXFileReference; explicitFileType = wrapper.application; path = Plate.app; sourceTree = BUILT_PRODUCTS_DIR; };
 BCE16DD0260827ECF338C787 = { isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (487C502A5481E87001E8CC43,614B4B7697321E24EDE03C80,D90ABC8F889A543DDD29355F); runOnlyForDeploymentPostprocessing = 0; };
 7561BFB015D8F536760CB671 = { isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
-0189424A5A60FED329FA868E = { isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
-3A2A88DEEFF3D1D23E496597 = { isa = PBXGroup; path = Plate; sourceTree = "<group>"; children = (8BF4A28E43F6CF370D3EE1C2,0991948DBEFEC33CC776D59D,E173C7B2F7AE31AB4D277AA9); };
+0189424A5A60FED329FA868E = { isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (F4FBD5050A473E9263892B11,D72B53A82197D3801B4345EA,720AE38460E676DAFFF3601B); runOnlyForDeploymentPostprocessing = 0; };
+3A2A88DEEFF3D1D23E496597 = { isa = PBXGroup; path = Plate; sourceTree = "<group>"; children = (8BF4A28E43F6CF370D3EE1C2,0991948DBEFEC33CC776D59D,E173C7B2F7AE31AB4D277AA9,4BFE732CDFBC03809E4A83B9,EEF6B9FD3918AD645DB99E81,33E98330C063C0E219ECCAF6); };
 FBDC4F23F93125BBEEAE800C = { isa = PBXGroup; name = Products; sourceTree = "<group>"; children = (38A007151ABE87CC01A5B6E9); };
 B28B7AF69320201D1CF206EB = { isa = PBXGroup; sourceTree = "<group>"; children = (3A2A88DEEFF3D1D23E496597,FBDC4F23F93125BBEEAE800C); };
 89E1FD6268CC0F221A2BE178 = { isa = XCBuildConfiguration; name = Debug; buildSettings = { SDKROOT = iphoneos; IPHONEOS_DEPLOYMENT_TARGET = 17.0; SWIFT_VERSION = 5.0; CLANG_ENABLE_MODULES = YES; }; };

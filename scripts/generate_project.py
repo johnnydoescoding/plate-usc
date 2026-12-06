@@ -8,14 +8,18 @@ def uid(name): return hashlib.sha1(name.encode()).hexdigest()[:24].upper()
 objects = []
 def obj(name, value): objects.append(f'{uid(name)} = {{ {value} }};'); return uid(name)
 files = ['Models.swift', 'Store.swift', 'PlateApp.swift']
+resources = ['Logos/evk.png', 'Logos/parkside.png', 'Logos/university-village.png']
+for f in resources:
+ obj(f, f'isa = PBXFileReference; lastKnownFileType = image.png; path = "{f}"; sourceTree = "<group>";')
+ obj('build'+f, f'isa = PBXBuildFile; fileRef = {uid(f)};')
 for f in files:
  obj(f, f'isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = {f}; sourceTree = "<group>";')
  obj('build'+f, f'isa = PBXBuildFile; fileRef = {uid(f)};')
 obj('product', 'isa = PBXFileReference; explicitFileType = wrapper.application; path = Plate.app; sourceTree = BUILT_PRODUCTS_DIR;')
 obj('sources', 'isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (' + ','.join(uid('build'+f) for f in files) + '); runOnlyForDeploymentPostprocessing = 0;')
 obj('frameworks', 'isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0;')
-obj('resources', 'isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0;')
-obj('appgroup', 'isa = PBXGroup; path = Plate; sourceTree = "<group>"; children = (' + ','.join(uid(f) for f in files) + ');')
+obj('resources', 'isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (' + ','.join(uid('build'+f) for f in resources) + '); runOnlyForDeploymentPostprocessing = 0;')
+obj('appgroup', 'isa = PBXGroup; path = Plate; sourceTree = "<group>"; children = (' + ','.join(uid(f) for f in files + resources) + ');')
 obj('products', f'isa = PBXGroup; name = Products; sourceTree = "<group>"; children = ({uid("product")});')
 obj('main', f'isa = PBXGroup; sourceTree = "<group>"; children = ({uid("appgroup")},{uid("products")});')
 for mode in ['Debug','Release']:

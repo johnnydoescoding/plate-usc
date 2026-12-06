@@ -1,0 +1,52 @@
+{
+  "id": "a2978687-8a63-40ec-b82a-3a5252f0844f",
+  "kind": "onboarding",
+  "mode": "live",
+  "timestamp": "2026-12-06T02:04:29.379628+00:00",
+  "durationMs": 426,
+  "inputs": {
+    "profile": {},
+    "answers": [
+      {
+        "pairID": "protein-or-heat",
+        "choice": "right"
+      }
+    ]
+  },
+  "result": {
+    "pair": {
+      "id": "protein-only",
+      "focus": "chicken",
+      "left": "Grilled chicken \u00b7 quinoa \u00b7 greens",
+      "right": "Grilled tofu \u00b7 quinoa \u00b7 greens",
+      "leftLabels": [
+        "chicken"
+      ],
+      "rightLabels": [
+        "vegetarian"
+      ]
+    },
+    "inferences": {},
+    "done": false,
+    "mode": "live"
+  },
+  "detail": {
+    "provider": "cloudflare",
+    "model": "clef-flash",
+    "usage": {
+      "input_tokens": 407,
+      "output_tokens": 0
+    },
+    "requestHash": "fdcd256238e4a40410a9d298c08964da35c3aca77afeb969bf7a7877c72ffbd3",
+    "candidateRule": "Resolve protein-versus-heat ambiguity before exploring another preference",
+    "selection": {
+      "provider": "cloudflare",
+      "model": "clef-flash",
+      "usage": {
+        "input_tokens": 429,
+        "output_tokens": 0
+      },
+      "requestHash": "6635a070a8000947428a3280943e97ba42a1a63d2e08fa910879676a4e26c3f3"
+    }
+  }
+}

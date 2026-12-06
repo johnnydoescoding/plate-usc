@@ -98,4 +98,4 @@ version=subprocess.run(['git','rev-parse','HEAD'],cwd=ROOT,capture_output=True,t
 report={'timestamp':datetime.datetime.now(datetime.timezone.utc).isoformat(),'version':version,'provider':engine.provider.name,'model':engine.provider.model,
  'disclaimer':'Synthetic behavioral tests, not evidence of preference accuracy. Failure injection is mocked. Case 6 runs shared Swift logic, not UI automation.', 'cases':records}
 (OUT/'results.json').write_text(json.dumps(report,indent=2))
-print(f"Saved {sum(r['passed'] for r in records)}/8 passing cases to docs/evidence/baseline/results.json")
+print(f"Saved {sum(r['passed'] for r in records)}/8 passing cases to {OUT.relative_to(ROOT)}/results.json")

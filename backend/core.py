@@ -109,6 +109,15 @@ def compact_menus(menus):
             for m in menus if m.get("id") in HALLS][:3]
 
 
+def identical_without_evidence(menus, context):
+    if context["explicit"]["likes"] or context["explicit"]["dislikes"] or context["tentative"] or context["earlierVotes"]:
+        return False
+    def signature(menu):
+        return sorted((i["name"].strip().lower(), tuple(sorted(i.get("labels", []))))
+                      for s in menu["stations"] for i in s["items"])
+    return bool(menus) and all(signature(m) == signature(menus[0]) for m in menus[1:])
+
+
 def demo_probabilities(menus, context):
     """Transparent deterministic smoke-test scorer, NOT a trained model."""
     scores = {}
@@ -220,7 +229,10 @@ class Engine:
         detail = {"instructions": RULES}
         if available:
             try:
-                if self.mode == "demo":
+                if identical_without_evidence(available, context):
+                    probabilities = {m["id"]: 1 / len(available) for m in available}
+                    detail["policy"] = "Identical menus without preference evidence: equal probabilities, no model call"
+                elif self.mode == "demo":
                     probabilities = demo_probabilities(available, context)
                 elif len(available) == 1:
                     probabilities = {available[0]["id"]: 1.0}

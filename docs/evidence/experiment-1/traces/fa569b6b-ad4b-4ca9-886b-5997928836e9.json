@@ -1,0 +1,43 @@
+{
+  "id": "fa569b6b-ad4b-4ca9-886b-5997928836e9",
+  "kind": "onboarding",
+  "mode": "live",
+  "timestamp": "2026-12-06T02:04:29.830982+00:00",
+  "durationMs": 241,
+  "inputs": {
+    "profile": {
+      "inferences": {}
+    },
+    "answers": [
+      {
+        "pairID": "protein-or-heat",
+        "choice": "right"
+      },
+      {
+        "pairID": "protein-only",
+        "choice": "skip"
+      },
+      {
+        "pairID": "comfort-or-greens",
+        "choice": "left"
+      }
+    ]
+  },
+  "result": {
+    "pair": null,
+    "inferences": {
+      "comfort": "like"
+    },
+    "done": true,
+    "mode": "live"
+  },
+  "detail": {
+    "provider": "cloudflare",
+    "model": "clef-flash",
+    "usage": {
+      "input_tokens": 404,
+      "output_tokens": 0
+    },
+    "requestHash": "7da90fb8cf0cb72bbffc440b5e24caf630458e8eccfb1d24e753cd6cae844104"
+  }
+}

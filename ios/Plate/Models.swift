@@ -78,11 +78,10 @@ struct LocalState: Codable {
     var backendURL = "http://127.0.0.1:8765"
 }
 enum PlateError: LocalizedError {
-    case invalidResponse, duplicateVote, staleVote, storage, server(String)
+    case invalidResponse, staleVote, storage, server(String)
     var errorDescription: String? {
         switch self {
         case .invalidResponse: return "The backend returned an invalid or mismatched response. Please retry."
-        case .duplicateVote: return "You already voted today. Your choice is saved and cannot be changed."
         case .staleVote: return "This menu is no longer current. Refresh before voting."
         case .storage: return "Your local data could not be saved. Your previous data has been preserved."
         case .server(let text): return text
@@ -110,10 +109,12 @@ struct LocalRepository {
         try encoder.encode(state).write(to: url, options: .atomic)
     }
     func voting(_ state: LocalState, snapshot: Recommendation, hall: String, today: String, predictionSeen: Bool = false) throws -> LocalState {
-        guard !state.votes.contains(where: { $0.date == today }) else { throw PlateError.duplicateVote }
         guard snapshot.date == today, snapshot.menus.contains(where: { $0.id == hall && $0.available }) else { throw PlateError.staleVote }
+        try snapshot.validate(date: today, meal: snapshot.meal)
         var next = state
-        next.votes.append(Vote(id: UUID().uuidString, date: today, meal: snapshot.meal, hall: hall,
+        let voteID = state.votes.first(where: { $0.date == today })?.id ?? UUID().uuidString
+        next.votes.removeAll { $0.date == today }
+        next.votes.append(Vote(id: voteID, date: today, meal: snapshot.meal, hall: hall,
                                menus: snapshot.menus, probabilities: snapshot.probabilities,
                                traceID: snapshot.traceID, mode: snapshot.mode, profile: state.profile, predictionSeen: predictionSeen))
         try save(next)

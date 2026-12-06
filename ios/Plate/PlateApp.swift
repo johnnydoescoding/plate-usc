@@ -35,7 +35,6 @@ struct RootView: View {
 struct TodayView: View {
     @EnvironmentObject var store: PlateStore
     @Environment(\.scenePhase) var phase
-    @State private var selectedHall: HallMenu?
     @State private var showConnection = false
     var body: some View {
         NavigationStack {
@@ -62,15 +61,15 @@ struct TodayView: View {
                         if result.partial { Notice(text: "Partial comparison · some halls have no valid menu for this meal.", icon: "exclamationmark.circle") }
                         if result.predictionStatus != "ready" { Notice(text: result.message, icon: "sparkles") }
                         if let vote = store.todayVote {
-                            Notice(text: "Today's choice is saved: \(hallName(vote.hall)) · \(vote.meal). Voting reopens tomorrow.", icon: "checkmark.seal.fill")
+                            Notice(text: "Today's choice: \(hallName(vote.hall)) · \(vote.meal). Tap another hall to change it.", icon: "checkmark.seal.fill")
                         } else {
-                            Text("Choose once today. Your vote is final, even if you switch meals.").font(.footnote).foregroundStyle(.secondary)
+                            Text("Tap your favorite. You can change today's choice anytime.").font(.footnote).foregroundStyle(.secondary)
                         }
                         ForEach(result.menus) { menu in
                             HallCard(menu: menu, probability: result.probabilities[menu.id],
-                                     locked: store.todayVote != nil || !menu.available,
+                                     locked: !menu.available,
                                      chosen: store.todayVote?.hall == menu.id && store.todayVote?.meal == menu.meal) {
-                                selectedHall = menu
+                                store.vote(menu.id, predictionSeen: !result.probabilities.isEmpty)
                             }
                         }
                         Text("Estimates of personal menu appeal—not nutrition or allergy guidance. Menus may change. Check USC Dining for dietary details.")
@@ -93,16 +92,6 @@ struct TodayView: View {
             .onChange(of: phase) { _, value in if value == .active { Task { await store.refresh() } } }
             .refreshable { await store.refresh() }
             .sheet(isPresented: $showConnection) { ConnectionView() }
-            .alert("Save your daily choice?", isPresented: Binding(get: { selectedHall != nil }, set: { if !$0 { selectedHall = nil } })) {
-                Button("Cancel", role: .cancel) { selectedHall = nil }
-                Button("Save choice") {
-                    if let menu = selectedHall {
-                        let predictionsVisible = store.recommendation?.probabilities.isEmpty == false
-                        store.vote(menu.id, predictionSeen: predictionsVisible)
-                    }
-                    selectedHall = nil
-                }
-            } message: { Text("\(selectedHall?.name ?? "This hall") for \(store.meal). You cannot change or repeat this vote today.") }
         }
     }
 }

@@ -12,7 +12,7 @@ Requirements: macOS, Xcode 15+ with an iOS 17+ simulator runtime, Python 3.9+. N
 4. Open **`ios/Plate.xcodeproj`**, select the **Plate** scheme and an iPhone simulator, then press **⌘R**.
 5. The app defaults to `http://127.0.0.1:8765`. Answer up to three tap-only questions (or skip), then choose a meal. No typing is required during onboarding.
 
-For credential-free UI testing, run `PLATE_MODE=demo python3 backend/server.py`. Demo mode uses labeled sample menus and a deterministic test scorer, not live AI. Restart the server to change modes. Demo votes count toward the same local daily vote lock; use a fresh simulator installation if you need a separate clean demo profile.
+For credential-free UI testing, run `PLATE_MODE=demo python3 backend/server.py`. Demo mode uses labeled sample menus and a deterministic test scorer, not live AI. Restart the server to change modes. Demo choices share the same local daily record and can be changed; use a fresh simulator installation if you need a separate clean demo profile.
 
 ## Run on your iPhone
 
@@ -38,7 +38,7 @@ In `.env`, set `DECISION_PROVIDER=jev` and `TYPESAFE_API_KEY=...`, then restart 
 - Probabilities appear on each card as soon as predictions load. Votes record whether predictions were visible; these votes are excluded from blind preference evaluation.
 - Expand **Full menu** to see every dish. Tap the card or its menu contents to collapse it; the dropdown and voting button keep their own actions.
 - Cards highlight a themed bar from the published menu, prioritizing Hot Line, Bistro, then Grill. Everyday salad, deli, and waffle bars are excluded from this highlight. If no themed bar is found, the card says **No specials**. The full menu keeps every station and dish together.
-- Votes are final for the Los Angeles calendar date, across meals and app restarts. The confirmation dialog makes this explicit. This is local single-device storage, not a tamper-proof multi-user service.
+- Choices save immediately without a confirmation dialog. Tapping another hall replaces the saved choice for the Los Angeles calendar date, including its meal and full prediction/profile snapshot. There is one editable record per day, across meals and app restarts. This is local single-device storage, not a tamper-proof multi-user service.
 - Meal changes clear prior results; date/meal validation and request-generation checks reject stale responses.
 - Tap answers are stored as explicit preferences, alongside optional manual preferences. These take priority over older feedback. Preferences shows your answers and lets you retake the three questions without clearing votes. Legacy inferences remain removable.
 - The most recent five **earlier** votes supply memory; same-day and future votes are excluded. Each historical/current menu is limited to 25 dish names in model context to bound costs. Full menus remain visible and saved locally. This truncation is a known quality tradeoff.
@@ -57,7 +57,7 @@ xcodebuild -project ios/Plate.xcodeproj -scheme Plate -configuration Debug \
 python3 tests/run_baseline.py
 ```
 
-The first command runs deterministic backend tests and a compiled Swift test for persistence, vote locking, date boundaries, and response validation. The last command makes real provider calls on **synthetic menus**, writes eight baseline cases and sanitized synthetic traces into `docs/evidence/baseline/`, and requires valid credentials. These tests do not prove real preference accuracy or replace hands-on UI testing.
+The first command runs deterministic backend tests and a compiled Swift test for persistence, choice replacement, date boundaries, and response validation. The last command makes real provider calls on **synthetic menus**, writes eight baseline cases and sanitized synthetic traces into `docs/evidence/baseline/`, and requires valid credentials. These tests do not prove real preference accuracy or replace hands-on UI testing.
 
 The initial functional version is tagged `baseline-v0.1`. See `docs/VALIDATION.md` for actual results and remaining checks. Two genuine workflow experiments and their before/after results are included. Real preference-quality experiments remain pending collection of blind choices; no user-study results are invented.
 

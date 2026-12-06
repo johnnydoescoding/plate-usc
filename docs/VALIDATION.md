@@ -68,7 +68,7 @@ Specialty-card revision: restored the ungrouped full menu and removed historical
 - Enter a new preference and verify the next request uses it.
 - Confirm probabilities display immediately. Expand each hall's full menu and tap its card or dishes to collapse; confirm the dropdown and voting button still work. Check small and large text sizes.
 - Rapidly switch lunch/dinner: old meal cards must not reappear under the new selection.
-- Record a vote, confirm it, relaunch, and switch meals: vote remains locked.
+- Tap a hall: it saves without confirmation. Change halls and meals, then relaunch: only the latest daily choice remains.
 - Export JSON and confirm saved profile, menu snapshot, and `predictionSeen` flag.
 - Stop the backend: a useful connection error should appear; retry after restarting.
 - On an iPhone, verify local-network permission, Mac URL, backend access token, and signing.
@@ -90,3 +90,7 @@ The current app replaces the original comparison/typing onboarding UI with three
 New checks: seven targeted Python tests cover the option-count limit, first question without model access, three-answer stop, no repeats/invalid answers, menu-history and answer context reaching AI selection, explicitly labeled fallback, and taste answers reaching recommendation context. The existing 15 Python checks and shared Swift tests also pass. The simulator build compiles; hands-on verification remains with the user's Xcode Simulator.
 
 A live smoke test used actual prior-week USC menus and synthetic taps: spice → seafood → meal style, with three choices per question and completion after the third answer. See `evidence/tap-onboarding/smoke-test.json`. The meal-style question was subsequently clarified from “What sounds good today?” to “What kind of meal do you prefer?” so a saved preference is not framed as temporary. This is connectivity/workflow evidence, not a measure of recommendation accuracy.
+
+## Editable daily choices revision
+
+The earlier baseline lock tests describe historical behavior. The current app saves on tap without confirmation and replaces the same-day record (including menus, profile, probabilities, and trace). Older days remain intact. Swift checks cover repeated taps, changing hall and meal, updated snapshots, persistence, and retaining prior-day history.

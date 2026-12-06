@@ -167,15 +167,6 @@ struct HallCard: View {
                     }
                     ProgressView(value: probability).tint(.cardinal).accessibilityLabel("Preference probability")
                 }
-                if let value = menu.restaurantValue, value.valid {
-                    VStack(alignment: .leading, spacing: 3) {
-                        HStack(alignment: .firstTextBaseline) {
-                            Text("$\(value.amount)").font(.title3.bold())
-                            Text("estimated restaurant value").font(.caption).foregroundStyle(.secondary)
-                        }
-                        Text(value.basis).font(.caption2).foregroundStyle(.secondary)
-                    }
-                }
                 DisclosureGroup("Full menu", isExpanded: $menuExpanded) {
                     VStack(alignment: .leading, spacing: 14) {
                         ForEach(Array(menu.stations.enumerated()), id: \.offset) { _, station in

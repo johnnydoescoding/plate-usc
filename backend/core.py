@@ -290,11 +290,6 @@ class Engine:
             except Exception as exc:
                 result["message"] = "Predictions unavailable. You can still read menus and record your choice."
                 detail["failure"] = type(exc).__name__  # Never log HTTP headers or credentials.
-        from value import estimate
-        with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
-            values = list(pool.map(lambda menu: estimate(self, menu), menus))
-        for menu, value in zip(menus, values):
-            menu['restaurantValue'] = value
         result["provider"] = "demo" if self.mode == "demo" else self.provider.name
         result["traceID"] = self.trace("recommendation", {"context": context, "menus": compact_menus(available)}, result.copy(), started, detail)
         return result

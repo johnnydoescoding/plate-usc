@@ -89,16 +89,6 @@ import Foundation
         let afterMidnight = ISO8601DateFormatter().date(from: "2026-12-06T08:00:00Z")!
         precondition(CampusClock.day(beforeMidnight) == "2026-12-05")
         precondition(CampusClock.day(afterMidnight) == "2026-12-06")
-        let valueJSON = Data(#"{"amount":21,"currency":"USD","basis":"One entrée and sides","source":"model"}"#.utf8)
-        let restaurantValue = try JSONDecoder().decode(RestaurantValue.self, from: valueJSON)
-        precondition(restaurantValue.valid && restaurantValue.amount == 21)
-        var invalidValue = restaurantValue
-        invalidValue.amount = 999
-        precondition(!invalidValue.valid)
-        var valuedMenu = result.menus[0]
-        valuedMenu.restaurantValue = restaurantValue
-        let decodedMenu = try JSONDecoder().decode(HallMenu.self, from: JSONEncoder().encode(valuedMenu))
-        precondition(decodedMenu.restaurantValue?.amount == 21)
         print("PASS: persistence, full snapshot, same-day replacement, updated snapshot, meal-switch replacement, next-day history, stale snapshot, response validation, campus midnight")
     }
 }

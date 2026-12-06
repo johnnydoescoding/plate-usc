@@ -151,3 +151,42 @@ probabilities are not prediction inputs. No summaries are generated.
 The recommendation endpoint no longer imposes its previous 500 KB body cap.
 Provider context limits and network timeouts still apply; errors do not trigger
 silent history truncation. Choices still live locally until SQLite sync is built.
+
+## Historical menus and resumable preference comparisons
+
+Run `python3 scripts/archive_menus.py --days 30` from the repository root to archive
+the preceding 30 complete Los Angeles dates. `--through YYYY-MM-DD` pins the end
+date. The backend stores the archive in ignored `data/menus.sqlite3`:
+
+- `menu_contents`: one content-hashed copy of each unique station/dish/label menu.
+- `menu_occurrences`: date, hall and meal references to that content, plus availability.
+
+Repeated menus share content records across dates/halls/meals. Date/meal associations
+are retained. Missing menus are recorded as missing, never fabricated; failed/stale
+fetches are reported and can be retried by rerunning the script. This file must be
+preserved on the backend disk and is not committed to GitHub. A fetch report is
+stored in `data/menu-archive-report.json`.
+
+The initial archive covers **November 6–December 5, 2026**: 90 hall-days fetched
+without errors, 360 date/hall/meal occurrences, 243 available occurrences, and 228
+unique menu contents. There are 81 distinct comparisons with all three halls.
+Each comparison uses a single historical date and meal category. Identical food
+lineups are not shown twice, even if they repeat on another date.
+
+Onboarding now consists of five preference questions followed by ten historical
+menu comparisons. **Skip for now** is always available; **Preferences → Resume
+onboarding** continues from saved progress. Completed answers are written to disk
+before the next question is loaded. Existing users can resume to add the ten
+comparisons without losing their daily choices or preference answers.
+
+**Preferences → Help improve your recommendations → Choose between past menus**
+always remains available after onboarding. It offers three menus per round and
+allows additional comparisons beyond ten. Done closes this screen without losing
+answers. If the archive is exhausted, the app says so instead of repeating menus.
+
+Comparison answers are stored separately from actual daily choices on the phone
+and included in prediction history with `source: historical-comparison`. The model
+is told these are hypothetical preferences, not records of actual dining visits.
+This change adds backend SQLite menu storage; it does not yet move user identities
+or choices to a remote user database. Ethnicity remains local and excluded from
+prediction requests.

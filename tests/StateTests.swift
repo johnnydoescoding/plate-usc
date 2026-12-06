@@ -91,6 +91,32 @@ import Foundation
         let afterMidnight = ISO8601DateFormatter().date(from: "2026-12-06T08:00:00Z")!
         precondition(CampusClock.day(beforeMidnight) == "2026-12-05")
         precondition(CampusClock.day(afterMidnight) == "2026-12-06")
+        var training = LocalState()
+        training.tasteAnswers = ["spice", "seafood", "protein", "ethnicity", "preparation"].map { TasteAnswer(questionID: $0, choice: "skip") }
+        var trainingMenus = result.menus
+        for index in trainingMenus.indices { trainingMenus[index].date = "2026-11-01"; trainingMenus[index].meal = "dinner" }
+        // Use three valid, distinct halls for each historical comparison.
+        if trainingMenus.count < 3 {
+            var third = trainingMenus[0]; third.id = "university-village"; trainingMenus.append(third)
+        }
+        for index in 0..<10 {
+            let comparison = HistoricalComparison(id: "comparison-\(index)", date: "2026-11-01", meal: "dinner", menus: trainingMenus)
+            training = try training.recordingComparison(comparison, hall: trainingMenus[0].id)
+            if index == 3 {
+                training.onboarded = true // Skip does not discard progress.
+                try repo.save(training)
+                training = try repo.load()
+                precondition(training.practiceChoices?.count == 4 && !training.onboardingComplete)
+                training.onboarded = false // Resume.
+            }
+        }
+        precondition(training.onboardingComplete && training.onboarded && training.votes.isEmpty)
+        precondition(training.practiceChoices?.count == 10)
+        let repeatedComparison = HistoricalComparison(id: "comparison-0", date: "2026-11-01", meal: "dinner", menus: trainingMenus)
+        do { _ = try training.recordingComparison(repeatedComparison, hall: trainingMenus[0].id); fatalError("Repeated comparison accepted") } catch PlateError.invalidResponse {}
+        let extra = HistoricalComparison(id: "comparison-10", date: "2026-11-01", meal: "dinner", menus: trainingMenus)
+        training = try training.recordingComparison(extra, hall: trainingMenus[0].id)
+        precondition(training.practiceChoices?.count == 11)
         print("PASS: persistence, full snapshot, same-day replacement, updated snapshot, meal-switch replacement, next-day history, stale snapshot, response validation, campus midnight")
     }
 }

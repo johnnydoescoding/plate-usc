@@ -142,6 +142,7 @@ struct HallCard: View {
     let menu: HallMenu; let probability: Double?; let locked: Bool; let chosen: Bool; let action: () -> Void
     var savedDate: String? = nil
     var allowVoting = true
+    var historicalComparison = false
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     private var summaryLayout: AnyLayout {
         dynamicTypeSize.isAccessibilitySize
@@ -193,7 +194,7 @@ struct HallCard: View {
                         }
                     }.frame(maxWidth: .infinity, alignment: .leading)
                 }.font(.footnote)
-                if allowVoting && menu.date == CampusClock.day() {
+                if allowVoting && (historicalComparison || menu.date == CampusClock.day()) {
                     Button(action: action) { Label(chosen ? "Selected" : "I prefer this one", systemImage: chosen ? "checkmark" : "heart").font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 34) }
                         .buttonStyle(.plain)
                         .foregroundStyle(chosen ? Color.selectedHall : Color.cardinal)
@@ -284,10 +285,12 @@ struct OnboardingView: View {
                 VStack(alignment: .leading, spacing: 24) {
                     Image(systemName: "fork.knife.circle.fill").font(.system(size: 48)).foregroundStyle(Color.cardinal)
                     Text("Let's find your flavor.").font(.system(size: 34, weight: .bold, design: .serif))
-                    Text("Five quick questions. Ethnicity is optional.").foregroundStyle(.secondary)
-                    Text("QUESTION \(min((store.state.tasteAnswers ?? []).count + 1, 5)) OF 5")
+                    Text("Five questions, then ten menu comparisons. You can pause anytime.").foregroundStyle(.secondary)
+                    Text((store.state.tasteAnswers ?? []).count < 5 ? "QUESTION \(min((store.state.tasteAnswers ?? []).count + 1, 5)) OF 5" : "MENU COMPARISON \(min((store.state.practiceChoices ?? []).count + 1, 10)) OF 10")
                         .font(.caption.weight(.semibold)).tracking(2).foregroundStyle(Color.cardinal)
-                    if store.onboardingBusy {
+                    if (store.state.tasteAnswers ?? []).count == 5 {
+                        HistoricalComparisonContent()
+                    } else if store.onboardingBusy {
                         ProgressView((store.state.tasteAnswers ?? []).isEmpty ? "Getting started…" : "Finding your next question…")
                             .frame(maxWidth: .infinity).padding(.vertical, 30)
                     } else if let result = store.onboarding, let question = result.question {
@@ -318,19 +321,61 @@ struct OnboardingView: View {
                     } else {
                         Button("Try again") { Task { await store.loadPair() } }.buttonStyle(.borderedProminent)
                     }
-                    Button("Skip for now") { store.finishOnboarding() }.font(.footnote).disabled(store.onboardingBusy)
+                    Button("Skip for now · resume later") { store.finishOnboarding() }.font(.footnote)
                     Text("Your answers stay editable in Preferences. Food preferences help personalize recommendations; they aren't allergy restrictions.")
                         .font(.caption).foregroundStyle(.secondary)
                 }.padding(26)
             }.background(Color.paper)
-                .toolbar { Button { connection = true } label: { Image(systemName: "network") }.accessibilityLabel("Connection settings") }
+                .toolbar {
+                    ToolbarItem(placement: .topBarLeading) { Button("Skip for now") { store.finishOnboarding() } }
+                    ToolbarItem(placement: .topBarTrailing) { Button { connection = true } label: { Image(systemName: "network") }.accessibilityLabel("Connection settings") }
+                }
                 .sheet(isPresented: $connection, onDismiss: { Task { await store.loadPair() } }) { ConnectionView() }
                 .task { await store.loadPair() }
         }
     }
 }
+struct HistoricalComparisonContent: View {
+    @EnvironmentObject var store: PlateStore
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Which menu would you choose?").font(.title3.bold())
+            Text("Past menus · choose based on the food").font(.caption).foregroundStyle(.secondary)
+            if store.comparisonBusy {
+                ProgressView("Loading menus…").frame(maxWidth: .infinity).padding()
+            } else if let comparison = store.comparison {
+                Text("\(comparison.date) · \(comparison.meal.capitalized)").font(.caption).foregroundStyle(.secondary)
+                ForEach(comparison.menus) { menu in
+                    HallCard(menu: menu, probability: nil, locked: store.comparisonBusy, chosen: false,
+                             action: { Task { await store.chooseComparison(menu.id) } }, historicalComparison: true)
+                }
+            } else {
+                Text(store.comparisonMessage ?? "No past menus loaded yet.").font(.subheadline)
+                Button("Try again") { Task { await store.loadComparison() } }
+            }
+        }
+    }
+}
+struct MoreMenuChoicesView: View {
+    @EnvironmentObject var store: PlateStore
+    @Environment(\.dismiss) private var dismiss
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    Text("\((store.state.practiceChoices ?? []).count) comparisons saved").font(.caption).foregroundStyle(.secondary)
+                    HistoricalComparisonContent()
+                }.padding(20)
+            }.background(Color.paper).navigationTitle("More menu choices")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar { Button("Done") { dismiss() } }
+                .task { await store.loadComparison() }
+        }
+    }
+}
 struct PreferencesView: View {
     @EnvironmentObject var store: PlateStore
+    @State private var moreChoices = false
     var body: some View {
         NavigationStack {
             Form {
@@ -344,8 +389,17 @@ struct PreferencesView: View {
                     Button("Retake the five questions") { store.restartTasteQuestions() }
                     Text("Your saved choices stay unchanged.").font(.footnote).foregroundStyle(.secondary)
                 }
+                Section("Help improve your recommendations") {
+                    Button("Choose between past menus") { moreChoices = true }
+                    Text("\((store.state.practiceChoices ?? []).count) menu comparisons saved").font(.caption).foregroundStyle(.secondary)
+                    if !store.onboardingComplete {
+                        Button("Resume onboarding") { store.resumeOnboarding() }
+                        Text("\((store.state.tasteAnswers ?? []).count)/5 questions · \(min((store.state.practiceChoices ?? []).count, 10))/10 comparisons").font(.caption).foregroundStyle(.secondary)
+                    }
+                }
                 Section("About Plate") { Text("Plate estimates menu appeal, not location, queues, nutrition, or allergy safety. It is an independent student capstone, not an official USC app.").font(.footnote) }
             }.navigationTitle("Preferences")
+                .sheet(isPresented: $moreChoices) { MoreMenuChoicesView() }
         }
     }
 }

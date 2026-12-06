@@ -108,15 +108,36 @@ struct Vote: Codable, Identifiable {
     var traceID: String; var mode: String
     var predictionSeen: Bool? = nil
     var savedProbability: Double? = nil
+    var source: String? = nil
+}
+struct HistoricalComparison: Codable, Identifiable {
+    var id: String; var date: String; var meal: String; var menus: [HallMenu]
+}
+struct HistoricalComparisonResult: Decodable {
+    var comparison: HistoricalComparison?; var availableCount: Int; var target: Int
 }
 struct LocalState: Codable {
     var profile = Profile()
     var votes: [Vote] = []
     var answers: [ComparisonAnswer] = []
     var tasteAnswers: [TasteAnswer]? = nil
+    var practiceChoices: [Vote]? = nil
     var onboarded = false
     var preferencesEntered = false
     var backendURL = "http://127.0.0.1:8765"
+    var onboardingComplete: Bool { (tasteAnswers ?? []).count == 5 && (practiceChoices ?? []).count >= 10 }
+    func recordingComparison(_ item: HistoricalComparison, hall: String) throws -> LocalState {
+        guard item.menus.count == 3, Set(item.menus.map(\.id)).count == 3,
+              item.menus.allSatisfy({ $0.date == item.date && $0.meal == item.meal && $0.available }),
+              item.menus.contains(where: { $0.id == hall }),
+              !(practiceChoices ?? []).contains(where: { $0.id == item.id }) else { throw PlateError.invalidResponse }
+        var next = self
+        next.practiceChoices = (practiceChoices ?? []) + [Vote(id: item.id, date: item.date,
+            meal: item.meal, hall: hall, menus: item.menus, traceID: item.id, mode: "live",
+            predictionSeen: false, source: "historical-comparison")]
+        if next.onboardingComplete { next.onboarded = true }
+        return next
+    }
 }
 enum PlateError: LocalizedError {
     case invalidResponse, staleVote, storage, server(String)

@@ -68,7 +68,7 @@ class Handler(BaseHTTPRequestHandler):
         token = os.environ.get("PLATE_ACCESS_TOKEN", "")
         if token and not hmac.compare_digest(self.headers.get("Authorization", ""), "Bearer " + token):
             return self.reply(401, {"error": "Set the matching backend access token in Plate Settings."})
-        if self.path not in ("/recommend", "/onboarding", "/taste-onboarding", "/meal-availability", "/menu-photo", "/saved-probability"):
+        if self.path not in ("/recommend", "/onboarding", "/taste-onboarding", "/meal-availability", "/menu-photo", "/saved-probability", "/menu-comparison"):
             return self.reply(404, {"error": "Not found"})
         try:
             length = int(self.headers.get("Content-Length", "0"))
@@ -77,7 +77,10 @@ class Handler(BaseHTTPRequestHandler):
             body = json.loads(self.rfile.read(length))
             if not isinstance(body, dict):
                 raise ValueError("Expected an object")
-            if self.path == "/saved-probability":
+            if self.path == "/menu-comparison":
+                from menu_archive import next_comparison
+                result = next_comparison(engine, body)
+            elif self.path == "/saved-probability":
                 result = engine.saved_probability(body)
             elif self.path == "/menu-photo":
                 from special_images import photo_for_menu

@@ -30,6 +30,9 @@ enum AccessToken {
     @Published var recommendation: Recommendation?
     @Published var mealAvailability: MealAvailability?
     @Published var onboarding: TasteResult?
+    @Published var comparison: HistoricalComparison?
+    @Published var comparisonBusy = false
+    @Published var comparisonMessage: String?
     @Published var busy = false
     @Published var onboardingBusy = false
     @Published var error: String?
@@ -124,7 +127,7 @@ enum AccessToken {
         recommendation = nil; busy = true
         struct Request: Encodable { let date: String; let meal: String; let profile: Profile; let history: [Vote] }
         do {
-            let request = Request(date: today, meal: selected, profile: foodProfile, history: state.votes)
+            let request = Request(date: today, meal: selected, profile: foodProfile, history: state.votes + (state.practiceChoices ?? []))
             let response: Recommendation = try await post("/recommend", body: JSONEncoder().encode(request))
             try response.validate(date: today, meal: selected)
             guard generation == id, !Task.isCancelled, menuDay == today else { return }
@@ -153,6 +156,7 @@ enum AccessToken {
         return profile
     }
     func loadPair() async {
+        if (state.tasteAnswers ?? []).count == 5 { await loadComparison(); return }
         guard !onboardingBusy else { return }
         onboardingBusy = true
         defer { onboardingBusy = false }
@@ -174,7 +178,7 @@ enum AccessToken {
                       !(state.tasteAnswers ?? []).contains(where: { $0.questionID == question.id }) else { throw PlateError.invalidResponse }
             }
             var next = state; next.profile.tastePreferences = response.tastePreferences
-            if response.done { next.onboarded = true }
+            if response.done { next.onboarded = (next.practiceChoices ?? []).count >= 10 }
             try commit(next); onboarding = response
         } catch { self.error = "Onboarding could not load. Retry or skip it. " + error.localizedDescription }
     }
@@ -193,9 +197,46 @@ enum AccessToken {
         } else { tastes[question.id] = choice }
         next.profile.tastePreferences = tastes
         do {
-            if next.tasteAnswers?.count == 5 { next.onboarded = true }
+            if next.tasteAnswers?.count == 5 { next.onboarded = (next.practiceChoices ?? []).count >= 10 }
             try commit(next); onboarding = nil
             if !next.onboarded { await loadPair() }
+        } catch { self.error = error.localizedDescription }
+    }
+    var onboardingComplete: Bool { state.onboardingComplete }
+    func resumeOnboarding() {
+        var next = state; next.onboarded = false
+        do { try commit(next); onboarding = nil } catch { self.error = error.localizedDescription }
+    }
+    func loadComparison() async {
+        guard !comparisonBusy else { return }
+        comparisonBusy = true; comparisonMessage = nil
+        defer { comparisonBusy = false }
+        struct Request: Encodable { let answeredIDs: [String] }
+        do {
+            let response: HistoricalComparisonResult = try await post("/menu-comparison", body: JSONEncoder().encode(
+                Request(answeredIDs: (state.practiceChoices ?? []).map(\.id))))
+            guard !Task.isCancelled else { return }
+            if let item = response.comparison {
+                guard item.menus.count == 3, Set(item.menus.map(\.id)).count == 3,
+                      item.menus.allSatisfy({ $0.date == item.date && $0.meal == item.meal && $0.available }),
+                      !(state.practiceChoices ?? []).contains(where: { $0.id == item.id }) else { throw PlateError.invalidResponse }
+            }
+            comparison = response.comparison
+            if comparison == nil { comparisonMessage = "You've compared all available menus. Come back when more are added." }
+        } catch {
+            comparison = nil
+            comparisonMessage = "Could not load past menus. You can retry or return later."
+        }
+    }
+    func chooseComparison(_ hall: String) async {
+        guard !comparisonBusy, let item = comparison,
+              item.menus.contains(where: { $0.id == hall }),
+              !(state.practiceChoices ?? []).contains(where: { $0.id == item.id }) else { return }
+        do {
+            let next = try state.recordingComparison(item, hall: hall)
+            // Save before advancing, so skipping, quitting or a failed request never loses an answer.
+            try commit(next); comparison = nil
+            await loadComparison()
         } catch { self.error = error.localizedDescription }
     }
     func restartTasteQuestions() {

@@ -142,36 +142,43 @@ struct HallCard: View {
     let menu: HallMenu; let probability: Double?; let locked: Bool; let chosen: Bool; let action: () -> Void
     var savedDate: String? = nil
     var allowVoting = true
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    private var summaryLayout: AnyLayout {
+        dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
+    }
     @State private var menuExpanded = false
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            HStack(alignment: .top) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(menu.name).font(.title2.bold())
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .center, spacing: 8) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(menu.name).font(.headline)
                     if let savedDate {
-                        Text("\(savedDate) · \(menu.meal.capitalized)").font(.caption).foregroundStyle(.secondary)
+                        Text("\(savedDate) · \(menu.meal.capitalized)").font(.caption2).foregroundStyle(.secondary)
                     } else {
-                        Text(menu.available ? "\(menu.items.count) dishes · \(menu.meal.capitalized)" : menu.status.capitalized).font(.caption).foregroundStyle(.secondary)
+                        Text(menu.meal.capitalized).font(.caption2).foregroundStyle(.secondary)
                     }
                 }
-                Spacer()
-                DiningLogo(hall: menu.id)
+                Spacer(minLength: 4)
+                DiningLogo(hall: menu.id, compact: true)
             }
             if menu.available {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(savedDate == nil ? "Today's specialty" : "Specialty").font(.caption).foregroundStyle(.secondary)
-                    Text(menu.featuredSpecialty ?? "No specials")
-                        .font(.headline).fixedSize(horizontal: false, vertical: true)
-                }
-                if menu.featuredSpecialty != nil, let photo = menu.storyPhotos?.first {
-                    StoryPhotoView(photo: photo, backendURL: store.state.backendURL)
-                }
-                if let probability {
-                    HStack(alignment: .firstTextBaseline) {
-                        Text(probability, format: .percent.precision(.fractionLength(1))).font(.system(size: 30, weight: .bold, design: .rounded)).foregroundStyle(Color.cardinal)
-                        Text("estimated top choice").font(.caption).foregroundStyle(.secondary)
+                summaryLayout {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(menu.featuredSpecialty ?? "No specials")
+                            .font(.subheadline).fixedSize(horizontal: false, vertical: true)
+                        if let probability {
+                            Text(probability, format: .percent.precision(.fractionLength(1)))
+                                .font(.system(size: 26, weight: .bold, design: .rounded)).foregroundStyle(Color.cardinal)
+                                .accessibilityLabel("Estimated top choice, \(probability.formatted(.percent))")
+                            Text("estimated top choice").font(.caption2).foregroundStyle(.secondary)
+                            ProgressView(value: probability).tint(.cardinal).accessibilityLabel("Preference probability")
+                        }
+                    }.frame(maxWidth: .infinity, alignment: .leading)
+                    if menu.featuredSpecialty != nil, let photo = menu.storyPhotos?.first {
+                        StoryPhotoView(photo: photo, backendURL: store.state.backendURL)
                     }
-                    ProgressView(value: probability).tint(.cardinal).accessibilityLabel("Preference probability")
                 }
                 DisclosureGroup("Full menu", isExpanded: $menuExpanded) {
                     VStack(alignment: .leading, spacing: 14) {
@@ -187,16 +194,18 @@ struct HallCard: View {
                     }.frame(maxWidth: .infinity, alignment: .leading)
                 }.font(.footnote)
                 if allowVoting && menu.date == CampusClock.day() {
-                    Button(action: action) { Label(chosen ? "Selected" : "I prefer this one", systemImage: chosen ? "checkmark" : "heart").frame(maxWidth: .infinity).padding(.vertical, 4) }
-                        .buttonStyle(.borderedProminent)
-                        .tint(chosen ? Color.selectedHall : Color.cardinal)
+                    Button(action: action) { Label(chosen ? "Selected" : "I prefer this one", systemImage: chosen ? "checkmark" : "heart").font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 34) }
+                        .buttonStyle(.plain)
+                        .foregroundStyle(chosen ? Color.selectedHall : Color.cardinal)
+                        .background((chosen ? Color.selectedHall : Color.cardinal).opacity(chosen ? 0.10 : 0), in: RoundedRectangle(cornerRadius: 9))
+                        .overlay(RoundedRectangle(cornerRadius: 9).stroke(chosen ? Color.selectedHall : Color.cardinal, lineWidth: 1))
                         .accessibilityAddTraits(chosen ? .isSelected : [])
                         .disabled(locked)
                 }
             } else { Text(menu.message).font(.subheadline).foregroundStyle(.secondary) }
-        }.padding(20).background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 22))
-            .overlay(RoundedRectangle(cornerRadius: 22).stroke(chosen ? Color.selectedHall : Color.primary.opacity(0.06), lineWidth: 1))
-            .contentShape(RoundedRectangle(cornerRadius: 22))
+        }.padding(12).background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
+            .overlay(RoundedRectangle(cornerRadius: 16).stroke(chosen ? Color.selectedHall : Color.primary.opacity(0.08), lineWidth: 1))
+            .contentShape(RoundedRectangle(cornerRadius: 16))
             .onTapGesture {
                 if savedDate != nil { withAnimation { menuExpanded.toggle() } }
                 else if menuExpanded { withAnimation { menuExpanded = false } }
@@ -212,19 +221,18 @@ struct StoryPhotoView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
             if let image {
-                Image(uiImage: image).resizable().scaledToFit().frame(maxWidth: .infinity, maxHeight: 240)
+                Image(uiImage: image).resizable().scaledToFill().frame(width: 116, height: 92)
                     .clipShape(RoundedRectangle(cornerRadius: 12))
                     .accessibilityLabel("\(photo.label) of \(photo.specialty)")
                 Text(photo.kind == "generated" ? "AI-generated illustration" : "Previous serving\(photo.servedDate.map { " · " + $0 } ?? " · date unknown")")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.system(size: 10)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             else if loading {
-                ProgressView("Loading specialty image…").font(.caption)
-                    .frame(maxWidth: .infinity).padding(.vertical, 24)
+                ProgressView().frame(width: 116, height: 92).accessibilityLabel("Loading specialty image")
             } else {
                 Button("Retry specialty image") { attempt += 1 }.font(.caption)
             }
-        }.task(id: backendURL + photo.image + String(attempt)) {
+        }.frame(width: 116, alignment: .leading).task(id: backendURL + photo.image + String(attempt)) {
             image = nil
             loading = true
             defer { loading = false }
@@ -244,6 +252,7 @@ struct StoryPhotoView: View {
 }
 struct DiningLogo: View {
     let hall: String
+    var compact = false
     private var logo: UIImage? {
         guard let url = Bundle.main.url(forResource: hall, withExtension: "png") else { return nil }
         return UIImage(contentsOfFile: url.path)
@@ -256,7 +265,7 @@ struct DiningLogo: View {
                 Text(hallName(hall)).font(.caption.bold()).foregroundStyle(.black)
             }
         }
-        .frame(width: 108, height: 60)
+        .frame(width: compact ? 68 : 108, height: compact ? 28 : 60)
         .padding(4)
         .background(.white, in: RoundedRectangle(cornerRadius: 8))
         .fixedSize()

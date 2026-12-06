@@ -69,13 +69,13 @@ Specialty-card revision: restored the ungrouped full menu and removed historical
 - Confirm probabilities display immediately. Expand each hall's full menu and tap its card or dishes to collapse; confirm the dropdown and voting button still work. Check small and large text sizes.
 - Rapidly switch lunch/dinner: old meal cards must not reappear under the new selection.
 - Tap a hall: it saves without confirmation. Change halls and meals, then relaunch: only the latest daily choice remains.
-- Export JSON and confirm saved profile, menu snapshot, and `predictionSeen` flag.
+- Export JSON and confirm the current top-level profile, menu snapshot, and `predictionSeen` flag, with no `profile` or `probabilities` inside votes.
 - Stop the backend: a useful connection error should appear; retry after restarting.
 - On an iPhone, verify local-network permission, Mac URL, backend access token, and signing.
 
 ## Real preference evaluation remains pending
 
-The current UI displays predictions immediately and marks those votes as prediction-exposed. Blind preference evaluation requires separately collected choices before prediction exposure; the ordinary recommendation flow no longer collects those. Each new vote stores the then-current profile and prediction visibility. For eligible historical blind choices, choose a held-out date boundary before inspecting scores, then run:
+The current UI displays predictions immediately and marks those votes as prediction-exposed. Blind preference evaluation requires separately collected choices before prediction exposure; the ordinary recommendation flow no longer collects those. New votes retain prediction visibility but no preference snapshot. The legacy evaluation script requires historical profile snapshots and therefore does not support new or migrated exports. For separately retained eligible historical blind exports, choose a held-out date boundary before inspecting scores, then run:
 
 `python3 scripts/evaluate_memory.py /path/to/plate-feedback.json --from-date YYYY-MM-DD --output /path/to/memory-results.json`
 
@@ -93,4 +93,8 @@ A live smoke test used actual prior-week USC menus and synthetic taps: spice →
 
 ## Editable daily choices revision
 
-The earlier baseline lock tests describe historical behavior. The current app saves on tap without confirmation and replaces the same-day record (including menus, profile, probabilities, and trace). Older days remain intact. Swift checks cover repeated taps, changing hall and meal, updated snapshots, persistence, and retaining prior-day history.
+The earlier baseline lock tests describe historical behavior. The current app saves on tap without confirmation and replaces the same-day record (including menus and trace; per-choice profile and probabilities have since been removed). Older days remain intact. Swift checks cover repeated taps, changing hall and meal, updated snapshots, persistence, and retaining prior-day history.
+
+## Reduced choice storage
+
+Saved choices no longer include probabilities or a profile copy. Loading legacy state atomically rewrites it without those per-choice fields, preserving the current top-level profile and choice history. Migration and new-encoding assertions cover this behavior. Current displayed predictions remain available in memory. Historical backend request traces and previously shared exports are separate from the local choice file and are not rewritten by this migration.

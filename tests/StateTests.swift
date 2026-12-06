@@ -26,7 +26,19 @@ import Foundation
         let restored = try repo.load()
         precondition(restored.votes.count == 1 && restored.profile.likes == ["chicken"])
         precondition(restored.votes[0].menus == [menu])
-        precondition(restored.votes[0].profile?.likes == ["chicken"] && restored.votes[0].predictionSeen == false)
+        precondition(restored.votes[0].predictionSeen == false)
+        var legacy = try JSONSerialization.jsonObject(with: Data(contentsOf: repo.url)) as! [String: Any]
+        var legacyVotes = legacy["votes"] as! [[String: Any]]
+        legacyVotes[0]["probabilities"] = ["evk": 1.0]
+        legacyVotes[0]["profile"] = ["likes": ["old preference"]]
+        legacy["votes"] = legacyVotes
+        try JSONSerialization.data(withJSONObject: legacy).write(to: repo.url)
+        let migrated = try repo.load()
+        precondition(migrated.profile.likes == ["chicken"] && migrated.votes.count == 1)
+        let cleaned = try JSONSerialization.jsonObject(with: Data(contentsOf: repo.url)) as! [String: Any]
+        let cleanVotes = cleaned["votes"] as! [[String: Any]]
+        precondition(cleanVotes[0]["probabilities"] == nil && cleanVotes[0]["profile"] == nil)
+        precondition(migrated.votes[0].menus == restored.votes[0].menus)
         let repeated = try repo.voting(restored, snapshot: result, hall: "evk", today: date)
         precondition(repeated.votes.count == 1 && repeated.votes[0].id == restored.votes[0].id)
         var other = menu; other.id = "parkside"; other.name = "Parkside"
@@ -35,8 +47,10 @@ import Foundation
         var editedProfile = repeated; editedProfile.profile.likes = ["pasta"]
         let changed = try repo.voting(editedProfile, snapshot: result, hall: "parkside", today: date, predictionSeen: true)
         precondition(changed.votes.count == 1 && changed.votes[0].hall == "parkside")
-        precondition(changed.votes[0].menus == result.menus && changed.votes[0].probabilities == result.probabilities)
-        precondition(changed.votes[0].profile?.likes == ["pasta"] && changed.votes[0].traceID == "updated-trace" && changed.votes[0].predictionSeen == true)
+        precondition(changed.votes[0].menus == result.menus && changed.profile.likes == ["pasta"])
+        precondition(changed.votes[0].traceID == "updated-trace" && changed.votes[0].predictionSeen == true)
+        let encodedChoice = try JSONSerialization.jsonObject(with: JSONEncoder().encode(changed.votes[0])) as! [String: Any]
+        precondition(encodedChoice["probabilities"] == nil && encodedChoice["profile"] == nil)
         let savedChange = try repo.load()
         precondition(savedChange.votes[0].hall == "parkside")
         result.meal = "dinner"; for index in result.menus.indices { result.menus[index].meal = "dinner" }

@@ -1,5 +1,6 @@
 """Compare equal probability, explicit-only, and earlier-vote context on blind choices.
 Usage: python3 scripts/evaluate_memory.py /path/to/plate-feedback.json --output /path/to/report.json
+Legacy exports only: current choices no longer save per-vote profiles.
 Uses real provider calls. Only live votes with a saved profile and predictionSeen=false qualify.
 """
 import argparse

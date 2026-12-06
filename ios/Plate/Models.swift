@@ -64,8 +64,7 @@ struct TasteResult: Codable {
 }
 struct Vote: Codable, Identifiable {
     var id: String; var date: String; var meal: String; var hall: String; var menus: [HallMenu]
-    var probabilities: [String: Double]; var traceID: String; var mode: String
-    var profile: Profile? = nil
+    var traceID: String; var mode: String
     var predictionSeen: Bool? = nil
 }
 struct LocalState: Codable {
@@ -101,7 +100,15 @@ struct LocalRepository {
     let url: URL
     func load() throws -> LocalState {
         guard FileManager.default.fileExists(atPath: url.path) else { return LocalState() }
-        return try JSONDecoder().decode(LocalState.self, from: Data(contentsOf: url))
+        let data = try Data(contentsOf: url)
+        let state = try JSONDecoder().decode(LocalState.self, from: data)
+        // Remove legacy per-choice snapshots from disk, not only from future exports.
+        let raw = try JSONSerialization.jsonObject(with: data) as? [String: Any]
+        let votes = raw?["votes"] as? [[String: Any]] ?? []
+        if votes.contains(where: { $0["probabilities"] != nil || $0["profile"] != nil }) {
+            try save(state)
+        }
+        return state
     }
     func save(_ state: LocalState) throws {
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -115,8 +122,8 @@ struct LocalRepository {
         let voteID = state.votes.first(where: { $0.date == today })?.id ?? UUID().uuidString
         next.votes.removeAll { $0.date == today }
         next.votes.append(Vote(id: voteID, date: today, meal: snapshot.meal, hall: hall,
-                               menus: snapshot.menus, probabilities: snapshot.probabilities,
-                               traceID: snapshot.traceID, mode: snapshot.mode, profile: state.profile, predictionSeen: predictionSeen))
+                               menus: snapshot.menus,
+                               traceID: snapshot.traceID, mode: snapshot.mode, predictionSeen: predictionSeen))
         try save(next)
         return next
     }

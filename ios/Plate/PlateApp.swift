@@ -349,6 +349,12 @@ struct HistoricalComparisonContent: View {
                     HallCard(menu: menu, probability: nil, locked: store.comparisonBusy, chosen: false,
                              action: { Task { await store.chooseComparison(menu.id) } }, historicalComparison: true)
                 }
+                Button { Task { await store.chooseComparison("none") } } label: {
+                    VStack(spacing: 3) {
+                        Text("Neither").font(.headline)
+                        Text("None of these menus appeals to me").font(.caption)
+                    }.frame(maxWidth: .infinity).padding(.vertical, 8)
+                }.buttonStyle(.bordered).disabled(store.comparisonBusy)
             } else {
                 Text(store.comparisonMessage ?? "No past menus loaded yet.").font(.subheadline)
                 Button("Try again") { Task { await store.loadComparison() } }

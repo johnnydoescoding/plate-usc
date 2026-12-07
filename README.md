@@ -198,3 +198,8 @@ is told these are hypothetical preferences, not records of actual dining visits.
 This change adds backend SQLite menu storage; it does not yet move user identities
 or choices to a remote user database. Ethnicity remains local and excluded from
 prediction requests.
+
+Historical comparisons also offer **Neither** (“None of these menus appeals to
+me”). This saves the full comparison with `hall: none` and counts as an answered
+round, unlike Skip for now, which pauses without creating feedback. The model
+receives it as explicit non-selection, not an inferred dislike of every ingredient.

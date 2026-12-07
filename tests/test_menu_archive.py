@@ -77,3 +77,11 @@ class ArchiveTests(unittest.TestCase):
         vote={'date':'2026-11-01','meal':'lunch','hall':'evk','menus':demo_menus('2026-11-01','lunch'),'source':'historical-comparison'}
         context=profile_context({},[vote],'2026-12-06')
         self.assertEqual(context['earlierVotes'][0]['source'],'historical-comparison')
+
+    def test_neither_is_retained_as_comparison_evidence(self):
+        vote={'date':'2026-11-01','meal':'lunch','hall':'none','menus':demo_menus('2026-11-01','lunch'),'source':'historical-comparison'}
+        prior=profile_context({},[vote],'2026-12-06')['earlierVotes']
+        self.assertEqual(len(prior),1)
+        self.assertEqual(prior[0]['hall'],'none')
+        self.assertEqual(len(prior[0]['menus']),3)
+        self.assertEqual(profile_context({},[dict(vote,source='daily-choice')],'2026-12-06')['earlierVotes'],[])

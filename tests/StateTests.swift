@@ -117,6 +117,13 @@ import Foundation
         let extra = HistoricalComparison(id: "comparison-10", date: "2026-11-01", meal: "dinner", menus: trainingMenus)
         training = try training.recordingComparison(extra, hall: trainingMenus[0].id)
         precondition(training.practiceChoices?.count == 11)
+        let neitherItem = HistoricalComparison(id: "comparison-neither", date: "2026-11-01", meal: "dinner", menus: trainingMenus)
+        training = try training.recordingComparison(neitherItem, hall: "none")
+        try repo.save(training)
+        let neitherRestored = try repo.load()
+        precondition(neitherRestored.practiceChoices?.last?.hall == "none")
+        precondition(neitherRestored.practiceChoices?.last?.menus == trainingMenus)
+        precondition(neitherRestored.practiceChoices?.count == 12)
         print("PASS: persistence, full snapshot, same-day replacement, updated snapshot, meal-switch replacement, next-day history, stale snapshot, response validation, campus midnight")
     }
 }

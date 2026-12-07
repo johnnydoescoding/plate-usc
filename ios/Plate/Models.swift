@@ -129,7 +129,7 @@ struct LocalState: Codable {
     func recordingComparison(_ item: HistoricalComparison, hall: String) throws -> LocalState {
         guard item.menus.count == 3, Set(item.menus.map(\.id)).count == 3,
               item.menus.allSatisfy({ $0.date == item.date && $0.meal == item.meal && $0.available }),
-              item.menus.contains(where: { $0.id == hall }),
+              (hall == "none" || item.menus.contains(where: { $0.id == hall })),
               !(practiceChoices ?? []).contains(where: { $0.id == item.id }) else { throw PlateError.invalidResponse }
         var next = self
         next.practiceChoices = (practiceChoices ?? []) + [Vote(id: item.id, date: item.date,

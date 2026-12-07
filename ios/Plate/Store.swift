@@ -230,7 +230,7 @@ enum AccessToken {
     }
     func chooseComparison(_ hall: String) async {
         guard !comparisonBusy, let item = comparison,
-              item.menus.contains(where: { $0.id == hall }),
+              (hall == "none" || item.menus.contains(where: { $0.id == hall })),
               !(state.practiceChoices ?? []).contains(where: { $0.id == item.id }) else { return }
         do {
             let next = try state.recordingComparison(item, hall: hall)

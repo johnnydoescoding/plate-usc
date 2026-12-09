@@ -1,0 +1,38 @@
+{
+  "evidenceType": "Projection of an original live trace; not a new run",
+  "traceID": "425a6962-eea4-4310-b083-1b01a88bfeff",
+  "timestampUTC": "2026-12-06T20:59:30.734530+00:00",
+  "menuDate": "2026-12-06",
+  "meal": "dinner",
+  "predictionStatus": "ready",
+  "featureCommit": "35bbb2888420f8c736f940d6674eaf763eed3a1c",
+  "revertCommit": "0188a84",
+  "estimates": [
+    {
+      "hall": "evk",
+      "amountUSD": 14,
+      "basis": "One entr\u00e9e and sides \u00b7 before tax & tip",
+      "source": "model",
+      "menuItemCount": 27
+    },
+    {
+      "hall": "parkside",
+      "amountUSD": 13,
+      "basis": "One entr\u00e9e and sides \u00b7 before tax & tip",
+      "source": "model",
+      "menuItemCount": 28
+    },
+    {
+      "hall": "university-village",
+      "amountUSD": 13,
+      "basis": "One entr\u00e9e and sides \u00b7 before tax & tip",
+      "source": "model",
+      "menuItemCount": 49
+    }
+  ],
+  "limitations": [
+    "No measured ground-truth restaurant price, portion-size comparison, or formal user-study outcome.",
+    "The complete raw trace contains private preference context and is not shared.",
+    "Amounts are model estimates, not actual dining-hall prices."
+  ]
+}

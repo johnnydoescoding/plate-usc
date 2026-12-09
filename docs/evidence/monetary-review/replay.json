@@ -1,0 +1,124 @@
+{
+  "method": "New deterministic backend replay; immediate injected exceptions; no fresh provider calls or UI testing.",
+  "versions": {
+    "3c43c79": [
+      {
+        "scenario": "menu_failure",
+        "backendCriteriaPass": true,
+        "preferenceCalls": 0,
+        "valueCalls": 0,
+        "valueFieldsPresent": 0,
+        "estimatedAmounts": [
+          null,
+          null,
+          null
+        ]
+      },
+      {
+        "scenario": "prediction_failure",
+        "backendCriteriaPass": true,
+        "preferenceCalls": 1,
+        "valueCalls": 0,
+        "valueFieldsPresent": 0,
+        "estimatedAmounts": [
+          null,
+          null,
+          null
+        ]
+      },
+      {
+        "scenario": "normal_menu",
+        "backendCriteriaPass": true,
+        "preferenceCalls": 1,
+        "valueCalls": 0,
+        "valueFieldsPresent": 0,
+        "estimatedAmounts": [
+          null,
+          null,
+          null
+        ]
+      }
+    ],
+    "35bbb28": [
+      {
+        "scenario": "menu_failure",
+        "backendCriteriaPass": true,
+        "preferenceCalls": 0,
+        "valueCalls": 0,
+        "valueFieldsPresent": 3,
+        "estimatedAmounts": [
+          null,
+          null,
+          null
+        ]
+      },
+      {
+        "scenario": "prediction_failure",
+        "backendCriteriaPass": true,
+        "preferenceCalls": 1,
+        "valueCalls": 3,
+        "valueFieldsPresent": 3,
+        "estimatedAmounts": [
+          null,
+          null,
+          null
+        ]
+      },
+      {
+        "scenario": "normal_menu",
+        "backendCriteriaPass": true,
+        "preferenceCalls": 1,
+        "valueCalls": 3,
+        "valueFieldsPresent": 3,
+        "estimatedAmounts": [
+          14,
+          14,
+          14
+        ]
+      }
+    ],
+    "0188a84": [
+      {
+        "scenario": "menu_failure",
+        "backendCriteriaPass": true,
+        "preferenceCalls": 0,
+        "valueCalls": 0,
+        "valueFieldsPresent": 0,
+        "estimatedAmounts": [
+          null,
+          null,
+          null
+        ]
+      },
+      {
+        "scenario": "prediction_failure",
+        "backendCriteriaPass": true,
+        "preferenceCalls": 1,
+        "valueCalls": 0,
+        "valueFieldsPresent": 0,
+        "estimatedAmounts": [
+          null,
+          null,
+          null
+        ]
+      },
+      {
+        "scenario": "normal_menu",
+        "backendCriteriaPass": true,
+        "preferenceCalls": 1,
+        "valueCalls": 0,
+        "valueFieldsPresent": 0,
+        "estimatedAmounts": [
+          null,
+          null,
+          null
+        ]
+      }
+    ]
+  },
+  "limitations": [
+    "Normal-case $14 is a fixed test double, not a new model price estimate.",
+    "P1/P2 backend criteria are retested; full UI/timing criteria are not.",
+    "Historical review was qualitative; no ground-truth price error or user-study score was measured."
+  ]
+}

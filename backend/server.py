@@ -8,9 +8,11 @@ import re
 from config import load_env
 from core import Engine
 from taste import onboarding as taste_onboarding
+from user_store import UserStore
 
 load_env()
 engine = Engine()
+users = UserStore()
 
 class Handler(BaseHTTPRequestHandler):
     def reply(self, code, value):
@@ -68,16 +70,23 @@ class Handler(BaseHTTPRequestHandler):
         token = os.environ.get("PLATE_ACCESS_TOKEN", "")
         if token and not hmac.compare_digest(self.headers.get("Authorization", ""), "Bearer " + token):
             return self.reply(401, {"error": "Set the matching backend access token in Plate Settings."})
-        if self.path not in ("/recommend", "/onboarding", "/taste-onboarding", "/meal-availability", "/menu-photo", "/saved-probability", "/menu-comparison"):
+        if self.path not in ("/user/state", "/user/sync", "/recommend", "/onboarding", "/taste-onboarding", "/meal-availability", "/menu-photo", "/saved-probability", "/menu-comparison"):
             return self.reply(404, {"error": "Not found"})
         try:
             length = int(self.headers.get("Content-Length", "0"))
-            if length <= 0 or (self.path != "/recommend" and length > 500_000):
+            if length <= 0 or (self.path not in ("/recommend", "/user/sync") and length > 500_000):
                 return self.reply(413, {"error": "Request body is empty or exceeds this endpoint’s size limit"})
             body = json.loads(self.rfile.read(length))
             if not isinstance(body, dict):
                 raise ValueError("Expected an object")
-            if self.path == "/menu-comparison":
+            secret = self.headers.get('X-Plate-User-Token', '')
+            if self.path == '/user/state':
+                result = users.read(secret)
+            elif self.path == '/user/sync':
+                result = users.sync(secret, body)
+            elif self.path == '/recommend' and ('profile' not in body and 'history' not in body):
+                result = engine.recommend(users.recommendation_request(secret, body))
+            elif self.path == "/menu-comparison":
                 from menu_archive import next_comparison
                 result = next_comparison(engine, body)
             elif self.path == "/saved-probability":
@@ -96,7 +105,11 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 result = engine.recommend(body) if self.path == "/recommend" else engine.onboarding(body)
             self.reply(200, result)
-        except (ValueError, KeyError, TypeError, AttributeError):
+        except PermissionError:
+            self.reply(401, {'error': 'Private user credential required.'})
+        except LookupError as exc:
+            self.reply(409, {'error': str(exc)})
+        except (ValueError, TypeError, AttributeError):
             self.reply(400, {"error": "Invalid request or model response. Check backend configuration; onboarding can be skipped."})
         except Exception:
             self.reply(503, {"error": "Service unavailable. Try again, or skip onboarding."})

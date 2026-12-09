@@ -1,4 +1,5 @@
 import Foundation
+import CryptoKit
 
 struct Profile: Codable {
     var likes: [String] = []
@@ -117,6 +118,7 @@ struct HistoricalComparisonResult: Decodable {
     var comparison: HistoricalComparison?; var availableCount: Int; var target: Int
 }
 struct LocalState: Codable {
+    var remoteSync: RemoteSyncCursor? = nil
     var profile = Profile()
     var votes: [Vote] = []
     var answers: [ComparisonAnswer] = []
@@ -137,6 +139,79 @@ struct LocalState: Codable {
             predictionSeen: false, source: "historical-comparison")]
         if next.onboardingComplete { next.onboarded = true }
         return next
+    }
+}
+struct RemoteSyncCursor: Codable {
+    var backendURL: String
+    var fingerprints: [String: String]
+}
+struct RemoteProgress: Codable {
+    var tasteAnswers: [TasteAnswer]
+    var onboarded: Bool
+    var preferencesEntered: Bool
+}
+struct RemoteChanges: Encodable {
+    var profile: Profile?
+    var progress: RemoteProgress?
+    var votes: [Vote]
+    var practiceChoices: [Vote]
+    var isEmpty: Bool { profile == nil && progress == nil && votes.isEmpty && practiceChoices.isEmpty }
+}
+struct RemoteUserData: Codable {
+    var profile: Profile
+    var progress: RemoteProgress
+    var votes: [Vote]
+    var practiceChoices: [Vote]
+    init(_ state: LocalState) {
+        profile = state.profile; profile.ethnicity = nil
+        progress = RemoteProgress(tasteAnswers: state.tasteAnswers ?? [], onboarded: state.onboarded, preferencesEntered: state.preferencesEntered)
+        progress.tasteAnswers = progress.tasteAnswers.map { .init(questionID: $0.questionID, choice: $0.questionID == "ethnicity" ? "skip" : $0.choice) }
+        votes = state.votes.map { var v = $0; v.source = "daily-choice"; return v }
+        practiceChoices = (state.practiceChoices ?? []).map { var v = $0; v.source = "historical-comparison"; return v }
+    }
+    static func fingerprint<T: Encodable>(_ value: T) throws -> String {
+        let encoder = JSONEncoder(); encoder.outputFormatting = [.sortedKeys]
+        return SHA256.hash(data: try encoder.encode(value)).map { String(format: "%02x", $0) }.joined()
+    }
+    func fingerprints() throws -> [String: String] {
+        var result = ["profile": try Self.fingerprint(profile), "progress": try Self.fingerprint(progress)]
+        for v in votes { result["daily:" + v.date] = try Self.fingerprint(v) }
+        for v in practiceChoices { result["practice:" + v.id] = try Self.fingerprint(v) }
+        return result
+    }
+    func changes(since acknowledged: [String: String]) throws -> RemoteChanges {
+        let hashes = try fingerprints()
+        return RemoteChanges(profile: hashes["profile"] == acknowledged["profile"] ? nil : profile,
+            progress: hashes["progress"] == acknowledged["progress"] ? nil : progress,
+            votes: votes.filter { hashes["daily:" + $0.date] != acknowledged["daily:" + $0.date] },
+            practiceChoices: practiceChoices.filter { hashes["practice:" + $0.id] != acknowledged["practice:" + $0.id] })
+    }
+    // Remote copies fill the cache; unsynced local changes win on this installation.
+    func merging(into local: LocalState, acknowledged: [String: String]) throws -> LocalState {
+        var merged = local
+        let current = RemoteUserData(local), hashes = try current.fingerprints()
+        let fresh = local.votes.isEmpty && (local.practiceChoices ?? []).isEmpty && (local.tasteAnswers ?? []).isEmpty && !local.preferencesEntered
+        if fresh || hashes["profile"] == acknowledged["profile"] {
+            merged.profile = profile; merged.profile.ethnicity = local.profile.ethnicity
+        }
+        if fresh || hashes["progress"] == acknowledged["progress"] {
+            merged.tasteAnswers = progress.tasteAnswers; merged.onboarded = progress.onboarded
+            merged.preferencesEntered = progress.preferencesEntered
+        }
+        func combine(_ remote: [Vote], _ cached: [Vote], prefix: String, key: (Vote) -> String) -> [Vote] {
+            var result = remote
+            for vote in cached {
+                let k = key(vote)
+                if hashes[prefix + k] != acknowledged[prefix + k] || !result.contains(where: { key($0) == k }) {
+                    if let i = result.firstIndex(where: { key($0) == k }) { result[i] = vote }
+                    else { result.append(vote) }
+                }
+            }
+            return result
+        }
+        merged.votes = combine(votes, current.votes, prefix: "daily:", key: { $0.date })
+        merged.practiceChoices = combine(practiceChoices, current.practiceChoices, prefix: "practice:", key: { $0.id })
+        return merged
     }
 }
 enum PlateError: LocalizedError {

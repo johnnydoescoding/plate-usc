@@ -404,6 +404,13 @@ struct PreferencesView: View {
                     }
                 }
                 Section("About Plate") { Text("Plate estimates menu appeal, not location, queues, nutrition, or allergy safety. It is an independent student capstone, not an official USC app.").font(.footnote) }
+                Section("Saved choices") {
+                    Text(store.syncMessage).font(.footnote)
+                    Button("Retry sync") { Task {
+                        do { try await store.syncHistory() }
+                        catch { store.syncMessage = "Saved on this device. Could not reach the backend." }
+                    } }
+                }
             }.navigationTitle("Preferences")
                 .sheet(isPresented: $moreChoices) { MoreMenuChoicesView() }
         }

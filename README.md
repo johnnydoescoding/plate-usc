@@ -58,7 +58,7 @@ In `.env`, set `DECISION_PROVIDER=jev` and `TYPESAFE_API_KEY=...`, then restart 
 ./scripts/test.sh
 xcodebuild -project ios/Plate.xcodeproj -scheme Plate -configuration Debug \
   -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
-  -derivedDataPath .build CODE_SIGNING_ALLOWED=NO build
+  -derivedDataPath .build build
 python3 tests/run_baseline.py
 ```
 
@@ -142,7 +142,7 @@ date, meal and hall; the endpoint returns only that number, not trace inputs.
 If the original trace is absent, no historical probability is invented or rerun.
 
 ### Complete prediction history
-The phone sends all saved choices. Predictions use all choices strictly before
+The backend retrieves synced user history from SQLite. Predictions use all choices strictly before
 the target date, with no choice-count or dish-count cap. Each comparison includes
 only menu snapshots matching its own recorded date and meal (breakfast, brunch,
 lunch or dinner); today's request likewise uses only its selected meal. Station
@@ -150,7 +150,7 @@ headings, all dish names and all dietary labels are retained. Photos and prior
 probabilities are not prediction inputs. No summaries are generated.
 The recommendation endpoint no longer imposes its previous 500 KB body cap.
 Provider context limits and network timeouts still apply; errors do not trigger
-silent history truncation. Choices still live locally until SQLite sync is built.
+silent history truncation. The phone retains a local cache and uploads changed records; prediction requests send only date and meal after sync.
 
 ## Historical menus and resumable preference comparisons
 
@@ -192,14 +192,50 @@ always remains available after onboarding. It offers three menus per round and
 allows additional comparisons beyond ten. Done closes this screen without losing
 answers. If the archive is exhausted, the app says so instead of repeating menus.
 
-Comparison answers are stored separately from actual daily choices on the phone
+Comparison answers are stored separately from actual daily choices in the local cache and backend user database,
 and included in prediction history with `source: historical-comparison`. The model
 is told these are hypothetical preferences, not records of actual dining visits.
-This change adds backend SQLite menu storage; it does not yet move user identities
-or choices to a remote user database. Ethnicity remains local and excluded from
-prediction requests.
+User preferences and choice snapshots now sync to ignored `data/users.sqlite3`. Ethnicity remains local and excluded from sync and prediction requests.
 
 Historical comparisons also offer **Neither** (“None of these menus appeals to
 me”). This saves the full comparison with `hall: none` and counts as an answered
 round, unlike Skip for now, which pauses without creating feedback. The model
 receives it as explicit non-selection, not an inferred dislike of every ingredient.
+
+## Backend user history (MVP)
+
+The app automatically migrates existing food preferences, onboarding progress, daily
+choices, practice comparisons, and display menu snapshots to `data/users.sqlite3`.
+`users` stores the food profile and progress; `user_choices` stores individual daily
+or practice records. Daily choices are unique per user/date, and practice choices
+per user/comparison. Replacing a choice is an upsert, not an additional vote.
+
+The device keeps its local cache for offline viewing and pending edits.
+Changes are saved locally first, then uploaded asynchronously. Prediction refresh
+waits for pending sync before sending only `{date, meal}` to `/recommend`; the server
+retrieves the complete history. On first launch of a process, `/user/state` hydrates
+the cache and merges unsynced local changes. `Preferences → Saved choices` shows
+sync status and offers Retry sync. Failed uploads retain pending changes. No silent
+history truncation or fallback to an empty user profile occurs.
+
+A random installation credential is kept in Keychain, scoped to the
+backend URL, and sent as `X-Plate-User-Token`. SQLite stores only its SHA-256 digest
+as the user key; credentials never enter JSON traces or exports. `/user/state` and
+`/user/sync` require this credential. The optional LAN access token is a
+separate server-wide gate. Keep the server on loopback or your trusted development
+LAN; use HTTPS and production authentication before public hosting. This is not a
+login system: another phone gets a separate history, and losing the credential
+means the app cannot recover that remote history. Changing the backend URL uses a
+separate credential and migrates the local cache to that backend.
+
+The SQLite file is on the backend computer, not a hosted cloud service. Back it up
+with the menu archive. Remote storage does not reduce model input tokens: Clef
+still receives all eligible feedback and each comparison's date/meal-scoped menus.
+Legacy inline `/recommend` requests remain supported for older builds and experiments.
+
+Experiment results and limitations: `docs/evidence/remote-history/results.json`.
+Reproduce with `scripts/evaluate_remote_history.py --state LOCAL_STATE_JSON
+--trace LOCAL_TRACE_JSON --output OUTPUT_JSON` (keep personal inputs private).
+
+Simulator migration uses Keychain: run a normal signed simulator build (as above),
+not `CODE_SIGNING_ALLOWED=NO`. Xcode supplies local simulator signing automatically.

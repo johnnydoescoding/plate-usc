@@ -1,5 +1,24 @@
 import SwiftUI
 import Security
+import CryptoKit
+
+enum UserCredential {
+    static func readOrCreate(backend: String) throws -> String {
+        let suffix = SHA256.hash(data: Data(backend.utf8)).map { String(format: "%02x", $0) }.joined()
+        let query: [String: Any] = [kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: "com.johnnydoescoding.plate.user." + suffix]
+        var lookup = query; lookup[kSecReturnData as String] = true
+        var item: CFTypeRef?
+        let status = SecItemCopyMatching(lookup as CFDictionary, &item)
+        if status == errSecSuccess, let data = item as? Data, let token = String(data: data, encoding: .utf8) { return token }
+        guard status == errSecItemNotFound else { throw PlateError.storage }
+        let token = (UUID().uuidString + UUID().uuidString).replacingOccurrences(of: "-", with: "").lowercased()
+        var insert = query; insert[kSecValueData as String] = Data(token.utf8)
+        insert[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        guard SecItemAdd(insert as CFDictionary, nil) == errSecSuccess else { throw PlateError.storage }
+        return token
+    }
+}
 
 // Only the optional LAN access token is stored here; Cloudflare/Jev keys never enter the app.
 enum AccessToken {
@@ -37,6 +56,9 @@ enum AccessToken {
     @Published var onboardingBusy = false
     @Published var error: String?
     @Published var storageBlocked = false
+    @Published var syncMessage = "Saved on this device; waiting to sync"
+    private var syncTask: Task<Void, Error>?
+    private var hydratedBackend: String?
     private var generation = UUID()
     let repository: LocalRepository
     let meals = ["breakfast", "brunch", "lunch", "dinner"]
@@ -51,6 +73,58 @@ enum AccessToken {
         guard !storageBlocked else { throw PlateError.storage }
         try repository.save(updated)
         state = updated
+        scheduleSync()
+    }
+    private func scheduleSync() {
+        Task { do { try await syncHistory() } catch {
+            syncMessage = "Saved on this device. Backend sync needs a retry."
+        } }
+    }
+    func syncHistory() async throws {
+        if let task = syncTask {
+            try await task.value
+            if state.remoteSync?.backendURL == state.backendURL,
+               try RemoteUserData(state).changes(since: state.remoteSync?.fingerprints ?? [:]).isEmpty { return }
+            await Task.yield()
+            try await syncHistory(); return
+        }
+        let task = Task { try await performSync() }
+        syncTask = task
+        do { try await task.value; syncTask = nil }
+        catch { syncTask = nil; hydratedBackend = nil; throw error }
+    }
+    private func performSync() async throws {
+        guard !storageBlocked else { throw PlateError.storage }
+        let backend = state.backendURL
+        syncMessage = "Syncing saved choices…"
+        if hydratedBackend != backend {
+            struct Response: Decodable { var exists: Bool; var data: RemoteUserData? }
+            let remote: Response = try await post("/user/state", body: Data("{}".utf8), backend: backend)
+            guard state.backendURL == backend else { throw CancellationError() }
+            let acknowledged = state.remoteSync?.backendURL == backend ? state.remoteSync!.fingerprints : [:]
+            var next = state
+            if remote.exists {
+                guard let payload = remote.data else { throw PlateError.invalidResponse }
+                next = try payload.merging(into: state, acknowledged: acknowledged)
+                next.remoteSync = RemoteSyncCursor(backendURL: backend, fingerprints: try payload.fingerprints())
+            } else {
+                next.remoteSync = RemoteSyncCursor(backendURL: backend, fingerprints: [:])
+            }
+            try repository.save(next); state = next; hydratedBackend = backend
+        }
+        while true {
+            guard state.backendURL == backend else { throw CancellationError() }
+            let snapshot = RemoteUserData(state)
+            let changes = try snapshot.changes(since: state.remoteSync?.fingerprints ?? [:])
+            if changes.isEmpty { syncMessage = "Choices synced to backend"; return }
+            struct Ack: Decodable { var ok: Bool }
+            let ack: Ack = try await post("/user/sync", body: JSONEncoder().encode(changes), backend: backend)
+            guard ack.ok, state.backendURL == backend else { throw PlateError.invalidResponse }
+            // A choice made during this await stays dirty and is sent on the next loop.
+            var next = state
+            next.remoteSync = RemoteSyncCursor(backendURL: backend, fingerprints: try snapshot.fingerprints())
+            try repository.save(next); state = next
+        }
     }
     func savePreferences(likes: String, dislikes: String) {
         func terms(_ text: String) -> [String] {
@@ -105,13 +179,17 @@ enum AccessToken {
         next.votes[voteIndex].menus[menuIndex].storyPhotos = response.photos
         try commit(next)
     }
-    private func post<T: Decodable>(_ route: String, body: Data) async throws -> T {
-        guard let url = URL(string: state.backendURL + route) else { throw PlateError.invalidResponse }
+    private func post<T: Decodable>(_ route: String, body: Data, backend: String? = nil) async throws -> T {
+        let base = backend ?? state.backendURL
+        guard let url = URL(string: base + route) else { throw PlateError.invalidResponse }
         var request = URLRequest(url: url); request.httpMethod = "POST"; request.httpBody = body
         request.timeoutInterval = 65
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         let token = AccessToken.read()
         if !token.isEmpty { request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization") }
+        if route.hasPrefix("/user/") || route == "/recommend" {
+            request.setValue(try UserCredential.readOrCreate(backend: base), forHTTPHeaderField: "X-Plate-User-Token")
+        }
         let (data, response) = try await URLSession.shared.data(for: request)
         guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
             let detail = (try? JSONSerialization.jsonObject(with: data)) as? [String: String]
@@ -125,14 +203,17 @@ enum AccessToken {
         if mealAvailability?.date != today { mealAvailability = nil }
         async let availability: Void = refreshAvailability(date: today, generation: id)
         recommendation = nil; busy = true
-        struct Request: Encodable { let date: String; let meal: String; let profile: Profile; let history: [Vote] }
+        struct Request: Encodable { let date: String; let meal: String }
         do {
-            let request = Request(date: today, meal: selected, profile: foodProfile, history: state.votes + (state.practiceChoices ?? []))
+            try await syncHistory()
+            guard generation == id, !Task.isCancelled else { throw CancellationError() }
+            let request = Request(date: today, meal: selected)
             let response: Recommendation = try await post("/recommend", body: JSONEncoder().encode(request))
             try response.validate(date: today, meal: selected)
             guard generation == id, !Task.isCancelled, menuDay == today else { return }
             recommendation = response
         } catch {
+            hydratedBackend = nil
             if generation == id && !Task.isCancelled { self.error = "Could not load this meal. " + error.localizedDescription }
         }
         if generation == id { busy = false }
@@ -250,7 +331,10 @@ enum AccessToken {
     func vote(_ hall: String, predictionSeen: Bool = false) {
         guard let snapshot = recommendation, snapshot.meal == meal, snapshot.date == menuDay,
               menuDay == CampusClock.day(), !busy else { return }
-        do { state = try repository.voting(state, snapshot: snapshot, hall: hall, today: CampusClock.day(), predictionSeen: predictionSeen) }
+        do {
+            state = try repository.voting(state, snapshot: snapshot, hall: hall, today: CampusClock.day(), predictionSeen: predictionSeen)
+            scheduleSync()
+        }
         catch { self.error = error.localizedDescription }
     }
     func export() -> URL? {

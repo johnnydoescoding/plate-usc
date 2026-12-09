@@ -1,0 +1,29 @@
+{
+  "experiment": "Remote user history",
+  "baselineCommit": "ec5713908118c0d4d8a0a2cc6b9c7deacc8642c2",
+  "sourceTrace": "25af960d-e105-4ae5-9892-1a7b7892c577",
+  "mode": "controlled local HTTP; recorded menus and model output; no new provider calls",
+  "serialization": "compact UTF-8 JSON; request-body bytes only, excludes headers/TLS",
+  "beforeRequestBytes": 56794,
+  "afterRequestBytes": 36,
+  "reductionPercent": 99.9366,
+  "oneTimeMigrationBytes": 57064,
+  "oneTimeMigrationMs": 11.492,
+  "runsPerVariant": 20,
+  "medianLocalRoundTripMs": {
+    "before": 5.664,
+    "after": 5.919
+  },
+  "all40ResultsValid": true,
+  "all40ModelInputsIdentical": true,
+  "historyCount": 5,
+  "survivesReopeningDatabase": true,
+  "otherUserCannotReadHistory": true,
+  "modelInputTokenSavings": 0,
+  "limitations": [
+    "Migration and changed-choice uploads still carry snapshots.",
+    "Local replay timings do not measure internet or live-model latency.",
+    "No cross-device login or recovery UI; installation credential is in Keychain.",
+    "No accuracy improvement claimed."
+  ]
+}
